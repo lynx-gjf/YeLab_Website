@@ -116,8 +116,8 @@ nav a.current {
     content: "";
     position: absolute;
     inset: -40px;                 /* oversized so the blurred edge never shows */
-    background: url("group-photo.jpg") center 30% / cover no-repeat;
-    filter: blur(2px) saturate(0.95) brightness(1.04);
+    background: var(--hero-background-image, url("group-photo.jpg")) center 30% / cover no-repeat;
+    filter: blur(var(--hero-background-blur, 2px)) saturate(0.95) brightness(1.04);
     transform: scale(1.06);
     z-index: 0;
 }
@@ -127,7 +127,7 @@ nav a.current {
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(135deg, rgba(245, 247, 250, 0.84) 0%, rgba(232, 237, 243, 0.74) 100%);
+    background: linear-gradient(135deg, rgba(245, 247, 250, var(--hero-overlay-opacity, 0.84)) 0%, rgba(232, 237, 243, var(--hero-overlay-opacity, 0.74)) 100%);
     z-index: 1;
 }
 

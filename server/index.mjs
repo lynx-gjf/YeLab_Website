@@ -45,6 +45,11 @@ db.exec(`
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
+  CREATE TABLE IF NOT EXISTS schema_migrations (
+    name TEXT PRIMARY KEY,
+    applied_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
   CREATE TABLE IF NOT EXISTS members (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
@@ -73,6 +78,7 @@ db.exec(`
     year INTEGER,
     doi_url TEXT NOT NULL DEFAULT '',
     category TEXT NOT NULL DEFAULT 'article',
+    highlighted INTEGER NOT NULL DEFAULT 0,
     sort_order INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -106,6 +112,11 @@ const memberColumnDefinitions = {
 }
 for (const [name, definition] of Object.entries(memberColumnDefinitions)) {
   if (!memberColumns.includes(name)) db.exec(`ALTER TABLE members ADD COLUMN ${name} ${definition}`)
+}
+
+const publicationColumns = db.prepare('PRAGMA table_info(publications)').all().map(column => column.name)
+if (!publicationColumns.includes('highlighted')) {
+  db.exec('ALTER TABLE publications ADD COLUMN highlighted INTEGER NOT NULL DEFAULT 0')
 }
 
 const secretFile = path.join(dataDir, 'session.secret')
@@ -143,12 +154,51 @@ if (userCount === 0) {
 }
 
 const defaultContent = {
-  home: { heroTitle: 'Welcome to The Ye Group', heroText: '', researchAreas: [], highlights: [] },
+  home: {
+    heroTitle: 'Welcome to The Ye Group',
+    heroText: '',
+    backgroundImage: '/uploads/group-photo.jpg',
+    backgroundBlur: 2,
+    backgroundOverlay: 79,
+    researchAreas: [],
+    highlights: [],
+  },
   members: { title: 'Group Members', lead: '', groups: [] },
   publications: { title: 'Publications', lead: '', items: [] },
   'prof-ye': { title: 'Prof. Xinshan Ye', lead: '', sections: [] },
   contact: { title: 'Contact Us', lead: '', address: '', telephone: '', email: '', office: '' },
 }
+
+const defaultHomeSlides = [
+  {
+    title: 'Synthesis of Complex Oligosaccharides and Polysaccharides',
+    tag: 'Complex Oligosaccharide Synthesis',
+    description: 'Assembling nature’s most intricate sugar chains sits at the core of our work.',
+    imageUrl: '/uploads/research-2-arabinogalactan-92mer.png',
+    citation: 'Nat. Commun., 2017, 8, 14851 · Nat. Synth., 2024, 3, 245-255',
+  },
+  {
+    title: 'Automated Synthesis of Complex Glycans',
+    tag: 'Automated Glycan Synthesis',
+    description: 'We build automation directly into chemical synthesis to make long, branched glycans accessible.',
+    imageUrl: '/uploads/research-1-automated-synthesizer.png',
+    citation: 'Nature Synthesis, 2022, 1, 854-863',
+  },
+  {
+    title: 'Methodology for Carbohydrate Synthesis',
+    tag: 'Synthetic Methodology',
+    description: 'New methods enable efficient and stereoselective assembly of complex carbohydrate structures.',
+    imageUrl: '/uploads/research-3-one-pot-strategy.png',
+    citation: 'Angew. Chem. Int. Ed., 2004, 43, 5221-5224',
+  },
+  {
+    title: 'Synthesis of Branched Arabinogalactans',
+    tag: 'Glycochemistry',
+    description: 'Exploring complex glycan structures and their biological activities.',
+    imageUrl: '/uploads/research-4-140mer-library.png',
+    citation: 'Nature Synthesis, 2024',
+  },
+]
 
 const contentInsert = db.prepare(`
   INSERT OR IGNORE INTO page_content (key, value) VALUES (?, ?)
@@ -156,6 +206,8 @@ const contentInsert = db.prepare(`
 for (const [key, value] of Object.entries(defaultContent)) {
   contentInsert.run(key, JSON.stringify(value))
 }
+contentInsert.run('home-slides', JSON.stringify(defaultHomeSlides))
+contentInsert.run('home-slide-interval', JSON.stringify(6.5))
 
 function decodeHtml(value) {
   return value
@@ -218,6 +270,64 @@ function seedPublicationsFromVue() {
 }
 
 seedPublicationsFromVue()
+
+const homeHighlightsMigration = 'seed-home-highlights-v1'
+if (!db.prepare('SELECT name FROM schema_migrations WHERE name = ?').get(homeHighlightsMigration)) {
+  const initialHighlights = [
+    {
+      title: 'Comprehensive synthesis and anticoagulant evaluation of a diverse fucoidan library',
+      authors: 'Si-Cong Chen, Xianjin Qin, Nanyu Xiong, ..., Mingyi Wu*, Xin-Shan Ye*',
+      journal: 'Nature Communications',
+      year: 2025,
+    },
+    {
+      title: 'Synthesis of branched arabinogalactans up to a 140-mer from Panax notoginseng and their anti-pancreatic cancer activity',
+      authors: 'Xianjin Qin, Chenghao Xu, Mingli Liu, ..., Juan Mo, Xin-Shan Ye*',
+      journal: 'Nature Synthesis, 3, 245-255',
+      year: 2024,
+    },
+    {
+      title: 'Automated solution-phase multiplicative synthesis of complex glycans up to a 1080-mer',
+      authors: 'Wenlong Yao, De-Cai Xiong, Yun Yang, ..., Miao Liu, Xin-Shan Ye*',
+      journal: 'Nature Synthesis, 1, 854-863',
+      year: 2022,
+    },
+    {
+      title: 'Iterative synthesis of 2-deoxyoligosaccharides enabled by stereoselective visible-light-promoted glycosylation',
+      authors: 'Kai-Meng Liu, Peng-Yu Wang, Zhen-Yan Guo, De-Cai Xiong*, ..., Xin-Shan Ye*',
+      journal: 'Angewandte Chemie International Edition, 61, e202114726',
+      year: 2022,
+    },
+    {
+      title: 'Total synthesis of mycobacterial arabinogalactan containing 92 monosaccharide units',
+      authors: 'Yong Wu, De-Cai Xiong, Si-Cong Chen, Yong-Shi Wang, Xin-Shan Ye*',
+      journal: 'Nature Communications, 8, 14851',
+      year: 2017,
+    },
+  ]
+  db.exec('BEGIN')
+  try {
+    const findPublication = db.prepare('SELECT id FROM publications WHERE lower(trim(title)) = lower(trim(?)) LIMIT 1')
+    const insertPublication = db.prepare(`
+      INSERT INTO publications (title, authors, journal, year, category, highlighted)
+      VALUES (?, ?, ?, ?, 'article', 1)
+    `)
+    const highlightPublication = db.prepare('UPDATE publications SET highlighted = 1 WHERE id = ?')
+    for (const publication of initialHighlights) {
+      const existing = findPublication.get(publication.title)
+      if (existing) {
+        highlightPublication.run(existing.id)
+      } else {
+        insertPublication.run(publication.title, publication.authors, publication.journal, publication.year)
+      }
+    }
+    db.prepare('INSERT INTO schema_migrations (name) VALUES (?)').run(homeHighlightsMigration)
+    db.exec('COMMIT')
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
+}
 
 if (db.prepare('SELECT COUNT(*) AS count FROM members').get().count === 0) {
   db.prepare(`
@@ -382,6 +492,55 @@ app.put('/api/content/:key', requireAuth, (req, res) => {
   res.json({ key, value })
 })
 
+app.get('/api/home-slides', (_req, res) => {
+  const row = db.prepare('SELECT value FROM page_content WHERE key = ?').get('home-slides')
+  res.json(parseContent(row.value))
+})
+
+app.get('/api/home-slides/interval', (_req, res) => {
+  const row = db.prepare('SELECT value FROM page_content WHERE key = ?').get('home-slide-interval')
+  res.json({ intervalSeconds: parseContent(row.value) })
+})
+
+app.put('/api/home-slides/interval', requireAuth, (req, res) => {
+  const intervalSeconds = Number(req.body?.intervalSeconds)
+  if (!Number.isFinite(intervalSeconds) || intervalSeconds < 1 || intervalSeconds > 120) {
+    return res.status(400).json({ error: '轮播停留时间须在 1 到 120 秒之间' })
+  }
+  db.prepare(`
+    UPDATE page_content SET value = ?, updated_at = datetime('now') WHERE key = ?
+  `).run(JSON.stringify(intervalSeconds), 'home-slide-interval')
+  res.json({ intervalSeconds })
+})
+
+app.put('/api/home-slides', requireAuth, (req, res) => {
+  const slides = req.body?.slides
+  if (!Array.isArray(slides) || slides.length !== 4) {
+    return res.status(400).json({ error: 'Exactly four slides are required' })
+  }
+  const normalized = []
+  for (const [index, slide] of slides.entries()) {
+    if (!slide || typeof slide !== 'object') {
+      return res.status(400).json({ error: `Slide ${index + 1} is invalid` })
+    }
+    const imageUrl = typeof slide.imageUrl === 'string' ? slide.imageUrl.trim() : ''
+    if (imageUrl && !imageUrl.startsWith('/uploads/') && !/^https?:\/\//i.test(imageUrl)) {
+      return res.status(400).json({ error: `Slide ${index + 1} image must be an uploaded image URL` })
+    }
+    normalized.push({
+      title: String(slide.title || '').trim().slice(0, 200),
+      tag: String(slide.tag || '').trim().slice(0, 100),
+      description: String(slide.description || '').trim().slice(0, 1000),
+      imageUrl,
+      citation: String(slide.citation || '').trim().slice(0, 300),
+    })
+  }
+  db.prepare(`
+    UPDATE page_content SET value = ?, updated_at = datetime('now') WHERE key = ?
+  `).run(JSON.stringify(normalized), 'home-slides')
+  res.json(normalized)
+})
+
 app.get('/api/members', (_req, res) => {
   const rows = db.prepare('SELECT * FROM members ORDER BY sort_order, id').all()
   res.json(rows)
@@ -477,8 +636,8 @@ app.post('/api/publications', requireAuth, (req, res) => {
   const title = typeof req.body?.title === 'string' ? req.body.title.trim() : ''
   if (!title) return res.status(400).json({ error: 'Publication title is required' })
   const result = db.prepare(`
-    INSERT INTO publications (title, authors, journal, year, doi_url, category, sort_order)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO publications (title, authors, journal, year, doi_url, category, highlighted, sort_order)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     title,
     String(req.body.authors || ''),
@@ -486,6 +645,7 @@ app.post('/api/publications', requireAuth, (req, res) => {
     req.body.year ? Number(req.body.year) : null,
     String(req.body.doiUrl || req.body.doi_url || ''),
     String(req.body.category || 'article'),
+    req.body.highlighted ? 1 : 0,
     Number.isFinite(Number(req.body.sortOrder ?? req.body.sort_order)) ? Number(req.body.sortOrder ?? req.body.sort_order) : 0,
   )
   res.status(201).json(db.prepare('SELECT * FROM publications WHERE id = ?').get(result.lastInsertRowid))
@@ -500,7 +660,7 @@ app.put('/api/publications/:id', requireAuth, (req, res) => {
   db.prepare(`
     UPDATE publications SET
       title = ?, authors = ?, journal = ?, year = ?, doi_url = ?, category = ?,
-      sort_order = ?, updated_at = datetime('now')
+      highlighted = ?, sort_order = ?, updated_at = datetime('now')
     WHERE id = ?
   `).run(
     title,
@@ -509,6 +669,7 @@ app.put('/api/publications/:id', requireAuth, (req, res) => {
     req.body.year === undefined ? existing.year : (req.body.year ? Number(req.body.year) : null),
     String(req.body.doiUrl ?? req.body.doi_url ?? existing.doi_url),
     String(req.body.category ?? existing.category),
+    req.body.highlighted === undefined ? existing.highlighted : (req.body.highlighted ? 1 : 0),
     Number.isFinite(Number(req.body.sortOrder ?? req.body.sort_order ?? existing.sort_order))
       ? Number(req.body.sortOrder ?? req.body.sort_order ?? existing.sort_order)
       : existing.sort_order,

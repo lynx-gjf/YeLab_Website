@@ -148,13 +148,14 @@
      4. Research highlights carousel
      ------------------------------------------------------------------ */
   function initCarousel() {
+    var root = document.querySelector('.carousel');
+    if (root && root.querySelector('[data-vue-carousel]')) return;
     var slides = document.querySelectorAll('.carousel-slide');
     if (slides.length < 2) return;
 
     var dots = document.querySelectorAll('.carousel-dots button');
     var current = 0;
     var timer = null;
-    var root = document.querySelector('.carousel');
 
     function show(i) {
       current = (i + slides.length) % slides.length;

@@ -1,6 +1,14 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { fetchJson, mediaUrl } from './api'
+
+interface HomeSlide {
+  title: string
+  tag: string
+  description: string
+  imageUrl: string
+  citation: string
+}
 
 interface NewsItem {
   id: number
@@ -11,14 +19,82 @@ interface NewsItem {
   published_at: string | null
 }
 
+interface Publication {
+  id: number
+  title: string
+  authors: string
+  journal: string
+  year: number | null
+  doi_url: string
+  highlighted: number
+}
+
+interface HomeContent {
+  backgroundImage?: string
+  backgroundBlur?: number
+  backgroundOverlay?: number
+}
+
 const newsItems = ref<NewsItem[]>([])
+const highlightedPublications = ref<Publication[]>([])
+const homeSlides = ref<HomeSlide[]>([])
+const activeSlide = ref(0)
+const homeContent = ref<HomeContent>({
+  backgroundImage: '/uploads/group-photo.jpg',
+  backgroundBlur: 2,
+  backgroundOverlay: 79,
+})
+let slideTimer: ReturnType<typeof setInterval> | undefined
+
+const heroStyle = computed(() => ({
+  '--hero-background-image': `url("${(homeContent.value.backgroundImage || '/uploads/group-photo.jpg').replace(/["\\\n\r]/g, '')}")`,
+  '--hero-background-blur': `${Math.max(0, Math.min(12, Number(homeContent.value.backgroundBlur) || 0))}px`,
+  '--hero-overlay-opacity': String(Math.max(0, Math.min(100, Number(homeContent.value.backgroundOverlay ?? 79))) / 100),
+}))
+
+function showSlide(index: number) {
+  activeSlide.value = (index + homeSlides.value.length) % homeSlides.value.length
+}
 
 onMounted(async () => {
+  try {
+    const result = await fetchJson<{ value: HomeContent }>('/api/content/home')
+    homeContent.value = { ...homeContent.value, ...result.value }
+  } catch (error) {
+    console.error('Unable to load homepage background settings:', error)
+  }
+
+  try {
+    homeSlides.value = await fetchJson<HomeSlide[]>('/api/home-slides')
+    let intervalSeconds = 6.5
+    try {
+      const settings = await fetchJson<{ intervalSeconds: number }>('/api/home-slides/interval')
+      intervalSeconds = Math.max(1, Math.min(120, Number(settings.intervalSeconds) || 6.5))
+    } catch (error) {
+      console.error('Unable to load homepage carousel timing:', error)
+    }
+    slideTimer = setInterval(() => showSlide(activeSlide.value + 1), intervalSeconds * 1000)
+  } catch (error) {
+    homeSlides.value = []
+    console.error('Unable to load homepage carousel slides:', error)
+  }
+
   try {
     newsItems.value = (await fetchJson<NewsItem[]>('/api/news')).slice(0, 6)
   } catch {
     newsItems.value = []
   }
+
+  try {
+    const publications = await fetchJson<Publication[]>('/api/publications')
+    highlightedPublications.value = publications.filter((publication) => publication.highlighted)
+  } catch (error) {
+    console.error('Unable to load homepage highlights:', error)
+  }
+})
+
+onUnmounted(() => {
+  if (slideTimer) clearInterval(slideTimer)
 })
 </script>
 
@@ -46,7 +122,7 @@ onMounted(async () => {
 </header>
 
 <!-- ===================== Hero: typewriter headline ===================== -->
-<section class="hero" id="home">
+<section class="hero" id="home" :style="heroStyle">
     <h1 class="hero-title">
         Welcome to
         <span class="typed"
@@ -66,51 +142,27 @@ onMounted(async () => {
 <!-- ===================== Our Research: highlights carousel ===================== -->
 <section class="carousel alt-bg" id="highlights-carousel">
     <h2 class="section-title">Our Research</h2>
-    <p class="section-lead">Three levels of our work &mdash; complex oligosaccharide synthesis, automated glycan synthesis, and synthetic methodology</p>
+    <p class="section-lead">Four highlights from our work in glycochemistry and glycan synthesis</p>
 
     <div class="container">
-        <div class="reveal">
-
-            <div class="carousel-slide active">
-                <span class="slide-tag">Complex Oligosaccharide Synthesis</span>
-                <h3 class="slide-title">Synthesis of Complex Oligosaccharides and Polysaccharides</h3>
-                <p class="slide-desc">Assembling nature&rsquo;s most intricate sugar chains sits at the core of our work &mdash; from milligram-scale oligosaccharides to highly branched polysaccharides built from more than one hundred monosaccharide units. Representative achievements include the first total synthesis of the 92-unit mycobacterial cell-wall arabinogalactan and a library of branched arabinogalactans up to a 140-mer from <em>Panax notoginseng</em> with anti-pancreatic-cancer activity.</p>
+        <div class="reveal" data-vue-carousel>
+            <div v-for="(slide, index) in homeSlides" :key="index" class="carousel-slide" :class="{ active: index === activeSlide }">
+                <span class="slide-tag">{{ slide.tag }}</span>
+                <h3 class="slide-title">{{ slide.title }}</h3>
+                <p class="slide-desc">{{ slide.description }}</p>
                 <div class="slide-figure">
-                    <img src="/assets/research-2-arabinogalactan-92mer.png" alt="Chemical structure of the 92-unit mycobacterial arabinogalactan assembled from Araf and Galf building blocks">
+                    <img v-if="slide.imageUrl" :src="mediaUrl(slide.imageUrl)" :alt="slide.title">
                 </div>
-                <p class="slide-citation"><span class="journal">Nat. Commun.</span>, 2017, 8, 14851 &nbsp;&middot;&nbsp; <span class="journal">Nat. Synth.</span>, 2024, 3, 245-255</p>
+                <p v-if="slide.citation" class="slide-citation">{{ slide.citation }}</p>
             </div>
 
-            <div class="carousel-slide">
-                <span class="slide-tag">Automated Glycan Synthesis</span>
-                <h3 class="slide-title">Automated Synthesis of Complex Glycans</h3>
-                <p class="slide-desc">Long, branched glycans should be accessible as routinely as small molecules, so we build automation directly into chemical synthesis. Our automated solution-phase synthesizer carries out iterative and multiplicative assembly with online monitoring and gram-scale output, and has delivered glycans up to 1080 monosaccharide units &mdash; the largest chemically defined glycan reported to date.</p>
-                <div class="slide-figure">
-                    <img src="/assets/research-1-automated-synthesizer.png" alt="Ye Glycosoft automated synthesizer producing oligosaccharides and polysaccharides up to a 1080-mer">
-                </div>
-                <p class="slide-citation"><span class="journal">Nature Synthesis</span>, 2022, 1, 854-863</p>
-            </div>
-
-            <div class="carousel-slide">
-                <span class="slide-tag">Synthetic Methodology</span>
-                <h3 class="slide-title">Methodology for Carbohydrate Synthesis</h3>
-                <p class="slide-desc">Efficient and stereoselective formation of glycosidic bonds underpins everything above, and new methods are what make longer structures feasible. We introduced the pre-activation strategy for one-pot multi-step iterative oligosaccharide synthesis &mdash; now recognised as one of the three major strategies for chemical oligosaccharide synthesis and widely adopted worldwide &mdash; and continue to develop glycosylation methods for complex carbohydrate assembly.</p>
-                <div class="slide-figure">
-                    <img src="/assets/research-3-one-pot-strategy.png" alt="One-pot iterative oligosaccharide synthesis via pre-activation of glycosyl donors">
-                </div>
-                <p class="slide-citation"><span class="journal">Angew. Chem. Int. Ed.</span>, 2004, 43, 5221-5224</p>
-            </div>
-
-            <div class="carousel-nav">
-                <button class="carousel-arrow" id="prevSlide" aria-label="Previous highlight">&#10094;</button>
+            <div v-if="homeSlides.length" class="carousel-nav">
+                <button class="carousel-arrow" aria-label="Previous highlight" @click="showSlide(activeSlide - 1)">&#10094;</button>
                 <div class="carousel-dots">
-                    <button class="active" aria-label="Highlight 1"></button>
-                    <button aria-label="Highlight 2"></button>
-                    <button aria-label="Highlight 3"></button>
+                    <button v-for="(_, index) in homeSlides" :key="index" :class="{ active: index === activeSlide }" :aria-label="`Highlight ${index + 1}`" @click="showSlide(index)"></button>
                 </div>
-                <button class="carousel-arrow" id="nextSlide" aria-label="Next highlight">&#10095;</button>
+                <button class="carousel-arrow" aria-label="Next highlight" @click="showSlide(activeSlide + 1)">&#10095;</button>
             </div>
-
         </div>
     </div>
 </section>
@@ -164,44 +216,16 @@ onMounted(async () => {
 </section>
 
 <!-- ===================== Highlights (short list, links out) ===================== -->
-<section id="group-highlights">
+<section v-if="highlightedPublications.length" id="group-highlights">
     <h2 class="section-title">Highlights</h2>
     <p class="section-lead">A short selection of recent work &mdash; the full list lives on the Publications page</p>
     <div class="container">
         <div class="pub-list">
-            <article class="pub-item reveal">
-                <span class="pub-year">2025</span>
-                <h4>Comprehensive synthesis and anticoagulant evaluation of a diverse fucoidan library</h4>
-                <p class="meta">Si-Cong Chen, Xianjin Qin, Nanyu Xiong, &hellip;, Mingyi Wu*, <strong>Xin-Shan Ye*</strong></p>
-                <p class="meta"><span class="journal">Nature Communications</span>, 2025, 16, 4364</p>
-            </article>
-
-            <article class="pub-item reveal" data-delay="80">
-                <span class="pub-year">2024</span>
-                <h4>Synthesis of branched arabinogalactans up to a 140-mer from <em>Panax notoginseng</em> and their anti-pancreatic cancer activity</h4>
-                <p class="meta">Xianjin Qin, Chenghao Xu, Mingli Liu, &hellip;, Juan Mo, <strong>Xin-Shan Ye*</strong></p>
-                <p class="meta"><span class="journal">Nature Synthesis</span>, 2024, 3, 245-255</p>
-            </article>
-
-            <article class="pub-item reveal" data-delay="160">
-                <span class="pub-year">2022</span>
-                <h4>Automated solution-phase multiplicative synthesis of complex glycans up to a 1080-mer</h4>
-                <p class="meta">Wenlong Yao, De-Cai Xiong, Yun Yang, &hellip;, Miao Liu, <strong>Xin-Shan Ye*</strong></p>
-                <p class="meta"><span class="journal">Nature Synthesis</span>, 2022, 1, 854-863</p>
-            </article>
-
-            <article class="pub-item reveal" data-delay="240">
-                <span class="pub-year">2022</span>
-                <h4>Iterative synthesis of 2-deoxyoligosaccharides enabled by stereoselective visible-light-promoted glycosylation</h4>
-                <p class="meta">Kai-Meng Liu, Peng-Yu Wang, Zhen-Yan Guo, De-Cai Xiong*, &hellip;, <strong>Xin-Shan Ye*</strong></p>
-                <p class="meta"><span class="journal">Angewandte Chemie International Edition</span>, 2022, 61, e202114726</p>
-            </article>
-
-            <article class="pub-item reveal" data-delay="320">
-                <span class="pub-year">2017</span>
-                <h4>Total synthesis of mycobacterial arabinogalactan containing 92 monosaccharide units</h4>
-                <p class="meta">Yong Wu, De-Cai Xiong, Si-Cong Chen, Yong-Shi Wang, <strong>Xin-Shan Ye*</strong></p>
-                <p class="meta"><span class="journal">Nature Communications</span>, 2017, 8, 14851</p>
+            <article v-for="publication in highlightedPublications" :key="publication.id" class="pub-item reveal is-visible">
+                <span v-if="publication.year" class="pub-year">{{ publication.year }}</span>
+                <h4>{{ publication.title }}</h4>
+                <p v-if="publication.authors" class="meta">{{ publication.authors }}</p>
+                <p v-if="publication.journal" class="meta"><span class="journal">{{ publication.journal }}</span></p>
             </article>
         </div>
 
