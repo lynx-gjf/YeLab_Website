@@ -169,6 +169,8 @@ const defaultContent = {
     { label: "Master's Students", groupName: "Master's Students" },
     { label: 'Undergraduates', groupName: 'Undergraduates' },
     { label: 'Research Assistant', groupName: 'Research Assistant' },
+    { label: 'Faculty', groupName: 'Faculty' },
+    { label: 'Alumni', groupName: 'Alumni' },
   ],
   members: { title: 'Group Members', lead: '', groups: [] },
   publications: { title: 'Publications', lead: '', items: [] },

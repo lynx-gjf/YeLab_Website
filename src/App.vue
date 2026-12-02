@@ -26,7 +26,9 @@ onMounted(() => {
     Contact: 'Contact — The Ye Group',
     News: 'News — The Ye Group',
   }
-  document.title = titles[page.value.name ?? 'Home'] ?? titles.Home
+  if (page.value.name !== 'Members') {
+    document.title = titles[page.value.name ?? 'Home'] ?? titles.Home
+  }
 })
 </script>
 

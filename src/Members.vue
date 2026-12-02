@@ -21,7 +21,6 @@ interface Member {
 }
 
 const members = ref<Member[]>([])
-const activeMemberIds = ref<Record<string, number | null>>({})
 const loadError = ref('')
 
 interface PeopleCategory {
@@ -35,25 +34,21 @@ const categories = ref<PeopleCategory[]>([
   { label: "Master's Students", groupName: "Master's Students" },
   { label: 'Undergraduates', groupName: 'Undergraduates' },
   { label: 'Research Assistant', groupName: 'Research Assistant' },
+  { label: 'Faculty', groupName: 'Faculty' },
+  { label: 'Alumni', groupName: 'Alumni' },
 ])
-function membersInCategory(groupName: string) {
-  return members.value.filter(member => member.group_name === groupName)
-}
+const memberId = new URLSearchParams(window.location.search).get('id')
+const isDetailPage = Boolean(memberId)
+const selectedMember = computed(() => members.value.find(member => member.id === Number(memberId)) || null)
 
 const peopleSections = computed(() => categories.value
   .map(category => {
-    const groupMembers = membersInCategory(category.groupName)
     return {
       category,
-      members: groupMembers,
-      activeMember: groupMembers.find(member => member.id === activeMemberIds.value[category.groupName]) || groupMembers[0] || null,
+      members: members.value.filter(member => member.group_name === category.groupName),
     }
   })
   .filter(section => section.members.length > 0))
-
-function selectMember(groupName: string, id: number) {
-  activeMemberIds.value[groupName] = id
-}
 
 onMounted(async () => {
   try {
@@ -71,9 +66,11 @@ onMounted(async () => {
     loadError.value = 'Unable to load members.'
   }
 
-  for (const category of categories.value) {
-    activeMemberIds.value[category.groupName] = membersInCategory(category.groupName)[0]?.id || null
-  }
+  document.title = selectedMember.value
+    ? `${selectedMember.value.name} — The Ye Group`
+    : isDetailPage
+      ? 'Member not found — The Ye Group'
+      : 'People — The Ye Group'
 })
 </script>
 
@@ -92,58 +89,62 @@ onMounted(async () => {
 
 <main class="people-page">
   <p v-if="loadError" class="section-lead">{{ loadError }}</p>
-  <section v-for="section in peopleSections" :key="section.category.groupName" class="people-group">
-    <h1 class="people-title">{{ section.category.label }}</h1>
-    <div v-if="section.activeMember" class="people-layout">
-      <article class="person-profile">
+  <template v-if="isDetailPage">
+    <article v-if="selectedMember" class="person-detail-page">
+      <a class="people-back-link" href="members.html">← All People</a>
+      <div class="person-profile">
         <div class="person-profile-photo">
-          <img v-if="section.activeMember.photo_url" :src="mediaUrl(section.activeMember.photo_url)" :alt="section.activeMember.name">
+          <img v-if="selectedMember.photo_url" :src="mediaUrl(selectedMember.photo_url)" :alt="selectedMember.name">
           <span v-else>+</span>
         </div>
         <div class="person-profile-main">
-          <h2>{{ section.activeMember.name }}</h2>
-          <p v-if="section.activeMember.role" class="person-position">{{ section.activeMember.role }}</p>
-          <p v-if="section.activeMember.years" class="person-years">{{ section.activeMember.years }}</p>
+          <h1>{{ selectedMember.name }}</h1>
+          <p v-if="selectedMember.role" class="person-position">{{ selectedMember.role }}</p>
+          <p v-if="selectedMember.years" class="person-years">{{ selectedMember.years }}</p>
 
           <dl class="person-facts">
-            <div v-if="section.activeMember.gender"><dt>M/F</dt><dd>{{ section.activeMember.gender }}</dd></div>
-            <div v-if="section.activeMember.birth_info"><dt>Date of birth</dt><dd>{{ section.activeMember.birth_info }}</dd></div>
-            <div v-if="section.activeMember.nationality"><dt>Nationality</dt><dd>{{ section.activeMember.nationality }}</dd></div>
-            <div v-if="section.activeMember.address"><dt>Address</dt><dd>{{ section.activeMember.address }}</dd></div>
-            <div v-if="section.activeMember.email"><dt>Email</dt><dd>{{ section.activeMember.email }}</dd></div>
+            <div v-if="selectedMember.gender"><dt>M/F</dt><dd>{{ selectedMember.gender }}</dd></div>
+            <div v-if="selectedMember.birth_info"><dt>Date of birth</dt><dd>{{ selectedMember.birth_info }}</dd></div>
+            <div v-if="selectedMember.nationality"><dt>Nationality</dt><dd>{{ selectedMember.nationality }}</dd></div>
+            <div v-if="selectedMember.address"><dt>Address</dt><dd>{{ selectedMember.address }}</dd></div>
+            <div v-if="selectedMember.email"><dt>Email</dt><dd>{{ selectedMember.email }}</dd></div>
           </dl>
 
-          <section v-if="section.activeMember.education" class="person-detail">
-            <h3>Education</h3>
-            <p v-for="(line, index) in section.activeMember.education.split('\n')" :key="index">{{ line }}</p>
+          <section v-if="selectedMember.education" class="person-detail">
+            <h2>Education</h2>
+            <p v-for="(line, index) in selectedMember.education.split('\n')" :key="index">{{ line }}</p>
           </section>
-          <section v-if="section.activeMember.biography" class="person-detail">
-            <h3>Biography</h3>
-            <p v-for="(line, index) in section.activeMember.biography.split('\n')" :key="index">{{ line }}</p>
+          <section v-if="selectedMember.biography" class="person-detail">
+            <h2>Biography</h2>
+            <p v-for="(line, index) in selectedMember.biography.split('\n')" :key="index">{{ line }}</p>
           </section>
-          <section v-if="section.activeMember.publications" class="person-detail">
-            <h3>Publication</h3>
-            <p v-for="(line, index) in section.activeMember.publications.split('\n')" :key="index">{{ line }}</p>
+          <section v-if="selectedMember.publications" class="person-detail">
+            <h2>Publication</h2>
+            <p v-for="(line, index) in selectedMember.publications.split('\n')" :key="index">{{ line }}</p>
           </section>
         </div>
-      </article>
+      </div>
+    </article>
+    <p v-else-if="!loadError" class="section-lead">Member not found.</p>
+  </template>
 
-      <aside class="people-sidebar">
-        <button
-          v-for="member in section.members"
-          :key="member.id"
-          type="button"
-          class="people-list-item"
-          :class="{ active: member.id === section.activeMember.id }"
-          @click="selectMember(section.category.groupName, member.id)"
-        >
-          <span class="people-thumb">
-            <img v-if="member.photo_url" :src="mediaUrl(member.photo_url)" :alt="member.name">
-            <span v-else>+</span>
-          </span>
-          <span>{{ member.name }}</span>
-        </button>
-      </aside>
+  <section v-else v-for="section in peopleSections" :key="section.category.groupName" class="people-group">
+    <h1 class="people-title">{{ section.category.label }}</h1>
+    <div class="people-grid">
+      <a
+        v-for="member in section.members"
+        :key="member.id"
+        class="person-card"
+        :href="`members.html?id=${member.id}`"
+      >
+        <span class="person-card-photo">
+          <img v-if="member.photo_url" :src="mediaUrl(member.photo_url)" :alt="member.name">
+          <span v-else class="person-photo-placeholder">+</span>
+        </span>
+        <span class="person-card-name">{{ member.name }}</span>
+        <span v-if="member.role" class="person-card-role">{{ member.role }}</span>
+        <span v-else-if="member.years" class="person-card-role">{{ member.years }}</span>
+      </a>
     </div>
   </section>
 </main>
