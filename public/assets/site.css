@@ -658,14 +658,20 @@ section { padding: 80px 0; }
 
 .people-group {
     max-width: 1200px;
-    margin: 0 auto 46px;
+    margin: 0 auto 48px;
+    padding: 0;
 }
 
 .people-title {
-    font-size: 22px;
+    transform: translateY(10px);
+    font-size: 30px;
     font-weight: 700;
     color: #111;
-    margin: 0 0 24px;
+    margin: 0 0 68px;
+}
+
+.people-group:first-of-type .people-title {
+    transform: translateY(22px);
 }
 
 .people-layout {
@@ -732,6 +738,7 @@ section { padding: 80px 0; }
 
 .person-detail {
     margin-top: 14px;
+    padding: 0;
     font-size: 11px;
     color: #333;
 }
@@ -801,7 +808,8 @@ section { padding: 80px 0; }
 
 @media (max-width: 620px) {
     .people-page { padding: 18px 14px 32px; }
-    .people-group { margin-bottom: 34px; }
+    .people-group { margin-bottom: 48px; }
+    .people-title { font-size: 26px; }
     .people-layout { grid-template-columns: minmax(0, 1fr) 120px; gap: 8px; }
     .person-profile { grid-template-columns: 1fr; min-height: 460px; padding: 16px 12px; gap: 12px; }
     .person-profile-photo { width: 86px; height: 120px; }
