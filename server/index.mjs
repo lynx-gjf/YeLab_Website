@@ -163,6 +163,13 @@ const defaultContent = {
     researchAreas: [],
     highlights: [],
   },
+  'people-menu': [
+    { label: 'Post-Doctoral Fellows', groupName: 'Post-Doctoral Fellows' },
+    { label: 'Doctoral Students', groupName: 'Doctoral Students' },
+    { label: "Master's Students", groupName: "Master's Students" },
+    { label: 'Undergraduates', groupName: 'Undergraduates' },
+    { label: 'Research Assistant', groupName: 'Research Assistant' },
+  ],
   members: { title: 'Group Members', lead: '', groups: [] },
   publications: { title: 'Publications', lead: '', items: [] },
   'prof-ye': { title: 'Prof. Xinshan Ye', lead: '', sections: [] },
@@ -423,6 +430,22 @@ function parseContent(value) {
     return JSON.parse(value)
   } catch {
     return value
+  }
+}
+
+const researchAssistantCategoryMigration = 'add-research-assistant-people-category-v1'
+if (!db.prepare('SELECT name FROM schema_migrations WHERE name = ?').get(researchAssistantCategoryMigration)) {
+  const menuRow = db.prepare('SELECT value FROM page_content WHERE key = ?').get('people-menu')
+  const categories = menuRow ? parseContent(menuRow.value) : null
+  if (Array.isArray(categories)) {
+    if (!categories.some(category => category?.groupName === 'Research Assistant')) {
+      categories.push({ label: 'Research Assistant', groupName: 'Research Assistant' })
+      db.prepare("UPDATE page_content SET value = ?, updated_at = datetime('now') WHERE key = ?")
+        .run(JSON.stringify(categories), 'people-menu')
+    }
+    db.prepare('INSERT INTO schema_migrations (name) VALUES (?)').run(researchAssistantCategoryMigration)
+  } else {
+    console.warn('[migration] The people-menu content is not a list; Research Assistant was not added')
   }
 }
 

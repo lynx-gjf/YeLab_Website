@@ -104,6 +104,7 @@
           <h2>页面 JSON 内容</h2>
           <select id="contentKey" aria-label="选择页面">
             <option value="home">首页</option><option value="members">成员页</option>
+            <option value="people-menu">People 分类名称</option>
             <option value="publications">论文页</option><option value="prof-ye">教授介绍</option>
             <option value="contact">联系方式</option>
           </select>
@@ -174,7 +175,18 @@
         <div class="field"><label for="memberName">姓名</label><input id="memberName" required></div>
         <div class="field"><label for="memberRole">职称</label><input id="memberRole"></div>
         <div class="field"><label for="memberYears">在组时间</label><input id="memberYears"></div>
-        <div class="field"><label for="memberGroup">分组</label><input id="memberGroup"></div>
+        <div class="field">
+          <label for="memberGroup">分组</label>
+          <select id="memberGroup" required>
+            <option value="">请选择分组</option>
+            <option value="Post-Doctoral Fellows">Post-Doctoral Fellows</option>
+            <option value="Doctoral Students">Doctoral Students</option>
+            <option value="Master's Students">Master's Students</option>
+            <option value="Undergraduates">Undergraduates</option>
+            <option value="Research Assistant">Research Assistant</option>
+          </select>
+          <div id="memberGroupStatus" class="status"></div>
+        </div>
         <div class="field wide"><label for="memberPhoto">照片地址</label><input id="memberPhoto" placeholder="/uploads/xxx.jpg"></div>
         <div class="field"><label for="memberGender">性别</label><input id="memberGender"></div>
         <div class="field"><label for="memberBirth">出生信息</label><input id="memberBirth"></div>
@@ -268,6 +280,7 @@
       $('#currentUser').textContent = `已登录：${username}`
       loadContent()
       loadSlides()
+      loadPeopleCategories()
       loadMembers()
       loadPublications()
       loadNews()
@@ -444,7 +457,7 @@
     $('#saveContent').addEventListener('click', async () => {
       const status = $('#contentStatus')
       try {
-        const value = JSON.parse($('#contentJson').value)
+        let value = JSON.parse($('#contentJson').value)
         if ($('#contentKey').value === 'home') {
           if (!value || typeof value !== 'object' || Array.isArray(value)) {
             throw new Error('首页内容必须是 JSON 对象')
@@ -453,8 +466,28 @@
           value.backgroundBlur = Number($('#homeBackgroundBlur').value)
           value.backgroundOverlay = Number($('#homeBackgroundOverlay').value)
         }
+        if ($('#contentKey').value === 'people-menu') {
+          if (!Array.isArray(value) || !value.length || value.some(category =>
+            !category || typeof category.label !== 'string' || !category.label.trim()
+            || typeof category.groupName !== 'string' || !category.groupName.trim()
+          )) {
+            throw new Error('People 分类需至少包含一项，并填写名称与成员分组')
+          }
+          const groupNames = value.map(category => category.groupName.trim())
+          if (new Set(groupNames).size !== groupNames.length) {
+            throw new Error('成员分组名称不能重复')
+          }
+          value = value.map(category => ({ label:category.label.trim(), groupName:category.groupName.trim() }))
+        }
         await api(`/api/content/${encodeURIComponent($('#contentKey').value)}`, { method:'PUT', body:JSON.stringify({ value }) })
-        if ($('#contentKey').value === 'home') $('#contentJson').value = JSON.stringify(value, null, 2)
+        if ($('#contentKey').value === 'home' || $('#contentKey').value === 'people-menu') {
+          $('#contentJson').value = JSON.stringify(value, null, 2)
+        }
+        if ($('#contentKey').value === 'people-menu') {
+          peopleCategories = value
+          renderMemberGroupOptions()
+          await loadMembers()
+        }
         setStatus(status, '保存成功', 'success')
       } catch (error) {
         setStatus(status, error instanceof SyntaxError ? 'JSON 格式不正确' : error.message, 'error')
@@ -465,6 +498,40 @@
       return String(value ?? '').replace(/[&<>"']/g, (character) => ({
         '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#039;',
       })[character])
+    }
+
+    let peopleCategories = [
+      { label:'Post-Doctoral Fellows', groupName:'Post-Doctoral Fellows' },
+      { label:'Doctoral Students', groupName:'Doctoral Students' },
+      { label:"Master's Students", groupName:"Master's Students" },
+      { label:'Undergraduates', groupName:'Undergraduates' },
+      { label:'Research Assistant', groupName:'Research Assistant' },
+    ]
+
+    function renderMemberGroupOptions(selectedValue = $('#memberGroup').value) {
+      const selectedCategory = peopleCategories.find(category => category.groupName === selectedValue)
+      const legacyOption = selectedValue && !selectedCategory
+        ? `<option value="${escapeHtml(selectedValue)}">${escapeHtml(selectedValue)}</option>`
+        : ''
+      $('#memberGroup').innerHTML = `<option value="">请选择分组</option>${legacyOption}${peopleCategories.map(category => `<option value="${escapeHtml(category.groupName)}">${escapeHtml(category.label)}</option>`).join('')}`
+      $('#memberGroup').value = selectedValue
+    }
+
+    async function loadPeopleCategories() {
+      try {
+        const result = await api('/api/content/people-menu')
+        if (!Array.isArray(result.value) || result.value.some(category =>
+          !category || typeof category.label !== 'string' || !category.label.trim()
+          || typeof category.groupName !== 'string' || !category.groupName.trim()
+        )) {
+          throw new Error('People 分类配置格式不正确')
+        }
+        peopleCategories = result.value
+        renderMemberGroupOptions()
+        setStatus($('#memberGroupStatus'), '')
+      } catch (error) {
+        setStatus($('#memberGroupStatus'), error.message, 'error')
+      }
     }
 
     async function loadMembers() {
@@ -490,7 +557,7 @@
       $('#memberName').value = member?.name || ''
       $('#memberRole').value = member?.role || ''
       $('#memberYears').value = member?.years || ''
-      $('#memberGroup').value = member?.group_name || ''
+      renderMemberGroupOptions(member?.group_name || '')
       $('#memberPhoto').value = member?.photo_url || ''
       $('#memberGender').value = member?.gender || ''
       $('#memberBirth').value = member?.birth_info || ''
