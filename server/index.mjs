@@ -101,6 +101,9 @@ db.exec(`
 
 const memberColumns = db.prepare('PRAGMA table_info(members)').all().map(column => column.name)
 const memberColumnDefinitions = {
+  join_time: "TEXT NOT NULL DEFAULT ''",
+  leave_time: "TEXT NOT NULL DEFAULT ''",
+  is_current: 'INTEGER NOT NULL DEFAULT 1',
   gender: "TEXT NOT NULL DEFAULT ''",
   birth_info: "TEXT NOT NULL DEFAULT ''",
   nationality: "TEXT NOT NULL DEFAULT ''",
@@ -110,8 +113,23 @@ const memberColumnDefinitions = {
   biography: "TEXT NOT NULL DEFAULT ''",
   publications: "TEXT NOT NULL DEFAULT ''",
 }
+let memberTimeFieldsAdded = false
 for (const [name, definition] of Object.entries(memberColumnDefinitions)) {
-  if (!memberColumns.includes(name)) db.exec(`ALTER TABLE members ADD COLUMN ${name} ${definition}`)
+  if (!memberColumns.includes(name)) {
+    db.exec(`ALTER TABLE members ADD COLUMN ${name} ${definition}`)
+    if (['join_time', 'leave_time', 'is_current'].includes(name)) memberTimeFieldsAdded = true
+  }
+}
+if (memberTimeFieldsAdded) {
+  const membersToMigrate = db.prepare('SELECT id, years, group_name FROM members').all()
+  const updateMemberTimes = db.prepare(`
+    UPDATE members SET join_time = ?, leave_time = ?, is_current = ? WHERE id = ?
+  `)
+  for (const member of membersToMigrate) {
+    const joinTime = member.years.match(/进(?:组|室|站)时间：?([^；;]+)/)?.[1]?.trim() || ''
+    const leaveTime = member.years.match(/(?:离开|离组|出站)时间：?([^；;]+)/)?.[1]?.trim() || ''
+    updateMemberTimes.run(joinTime, leaveTime, leaveTime || member.group_name === 'Alumni' ? 0 : 1, member.id)
+  }
 }
 
 const publicationColumns = db.prepare('PRAGMA table_info(publications)').all().map(column => column.name)
@@ -566,6 +584,12 @@ app.put('/api/home-slides', requireAuth, (req, res) => {
   res.json(normalized)
 })
 
+function memberCurrentFlag(body, fallback = 1) {
+  const value = body.isCurrent ?? body.is_current
+  if (value === undefined) return fallback
+  return value === true || value === 1 || value === '1' || value === 'true' ? 1 : 0
+}
+
 app.get('/api/members', (_req, res) => {
   const rows = db.prepare('SELECT * FROM members ORDER BY sort_order, id').all()
   res.json(rows)
@@ -576,14 +600,18 @@ app.post('/api/members', requireAuth, (req, res) => {
   if (!name) return res.status(400).json({ error: 'Member name is required' })
   const result = db.prepare(`
     INSERT INTO members (
-      name, role, years, group_name, photo_url, gender, birth_info, nationality,
-      address, email, education, biography, publications, sort_order
+      name, role, years, join_time, leave_time, is_current, group_name, photo_url,
+      gender, birth_info, nationality, address, email, education, biography,
+      publications, sort_order
     )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     name,
     String(req.body.role || ''),
     String(req.body.years || ''),
+    String(req.body.joinTime ?? req.body.join_time ?? ''),
+    String(req.body.leaveTime ?? req.body.leave_time ?? ''),
+    memberCurrentFlag(req.body),
     String(req.body.groupName || req.body.group_name || ''),
     String(req.body.photoUrl || req.body.photo_url || ''),
     String(req.body.gender || ''),
@@ -610,6 +638,9 @@ app.put('/api/members/:id', requireAuth, (req, res) => {
       name = ?,
       role = ?,
       years = ?,
+      join_time = ?,
+      leave_time = ?,
+      is_current = ?,
       group_name = ?,
       photo_url = ?,
       gender = ?,
@@ -627,6 +658,9 @@ app.put('/api/members/:id', requireAuth, (req, res) => {
     name,
     String(req.body.role ?? existing.role),
     String(req.body.years ?? existing.years),
+    String(req.body.joinTime ?? req.body.join_time ?? existing.join_time),
+    String(req.body.leaveTime ?? req.body.leave_time ?? existing.leave_time),
+    memberCurrentFlag(req.body, existing.is_current),
     String(req.body.groupName ?? req.body.group_name ?? existing.group_name),
     String(req.body.photoUrl ?? req.body.photo_url ?? existing.photo_url),
     String(req.body.gender ?? existing.gender),

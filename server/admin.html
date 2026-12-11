@@ -144,7 +144,11 @@
 
       <section class="panel" id="membersPanel">
         <div class="panel-head"><h2>成员列表</h2><button id="addMember" class="primary">新增成员</button></div>
-        <div id="memberList" class="list"></div>
+        <div id="memberSchemaStatus" class="status"></div>
+        <h3>在组成员</h3>
+        <div id="currentMemberList" class="list"></div>
+        <h3 style="margin-top:24px">离组成员</h3>
+        <div id="formerMemberList" class="list"></div>
       </section>
 
       <section class="panel" id="publicationsPanel">
@@ -174,7 +178,12 @@
       <div class="form-grid">
         <div class="field"><label for="memberName">姓名</label><input id="memberName" required></div>
         <div class="field"><label for="memberRole">职称</label><input id="memberRole"></div>
-        <div class="field"><label for="memberYears">在组时间</label><input id="memberYears"></div>
+        <div class="field"><label for="memberJoinTime">进组时间</label><input id="memberJoinTime" placeholder="如：2024年9月"></div>
+        <div class="field"><label for="memberLeaveTime">离组时间</label><input id="memberLeaveTime" placeholder="如：2026年6月"></div>
+        <div class="field wide" style="display:flex;align-items:center;gap:10px">
+          <input id="memberIsCurrent" type="checkbox" checked style="width:auto">
+          <label for="memberIsCurrent" style="margin:0">目前在组</label>
+        </div>
         <div class="field">
           <label for="memberGroup">分组</label>
           <select id="memberGroup" required>
@@ -538,20 +547,49 @@
       }
     }
 
+    function memberIsCurrent(member) {
+      if (member.is_current !== undefined) return Boolean(member.is_current)
+      return member.group_name !== 'Alumni' && !/(?:离开时间|离组时间|出站时间)/.test(member.years || '')
+    }
+
+    function memberTimeValue(member, field) {
+      if (member[field]) return member[field]
+      const pattern = field === 'join_time'
+        ? /(?:进组|进室|进站)时间：?([^；;]+)/
+        : /(?:离开|离组|出站)时间：?([^；;]+)/
+      return member.years?.match(pattern)?.[1]?.trim() || ''
+    }
+
     async function loadMembers() {
-      const container = $('#memberList')
-      container.textContent = '加载中…'
+      const currentContainer = $('#currentMemberList')
+      const formerContainer = $('#formerMemberList')
+      currentContainer.textContent = '加载中…'
+      formerContainer.textContent = '加载中…'
       try {
         const members = await api('/api/members')
-        container.innerHTML = members.length ? '' : '<div class="status">暂无成员。</div>'
+        const hasTimeFields = members.every((member) =>
+          'is_current' in member && 'join_time' in member && 'leave_time' in member
+        )
+        setStatus($('#memberSchemaStatus'), hasTimeFields
+          ? ''
+          : '后台服务尚未完成成员字段迁移，请重启服务后再编辑进组/离组时间和在组状态。',
+        hasTimeFields ? '' : 'error')
+        currentContainer.innerHTML = ''
+        formerContainer.innerHTML = ''
+        const currentMembers = members.filter(memberIsCurrent)
+        const formerMembers = members.filter((member) => !memberIsCurrent(member))
+        if (!currentMembers.length) currentContainer.innerHTML = '<div class="status">暂无在组成员。</div>'
+        if (!formerMembers.length) formerContainer.innerHTML = '<div class="status">暂无离组成员。</div>'
         members.forEach((member) => {
           const item = document.createElement('div')
           item.className = 'item'
-          item.innerHTML = `<div class="item-row"><div class="item-main"><strong>${escapeHtml(member.name)}</strong><small>${escapeHtml(member.role)} · ${escapeHtml(member.group_name)} · ${escapeHtml(member.years)}</small></div><div class="actions"><button class="secondary" data-edit-member="${member.id}">编辑</button><button class="danger" data-delete-member="${member.id}">删除</button></div></div>`
-          container.appendChild(item)
+          const timeRange = [memberTimeValue(member, 'join_time'), memberTimeValue(member, 'leave_time')].filter(Boolean).join(' — ')
+          item.innerHTML = `<div class="item-row"><div class="item-main"><strong>${escapeHtml(member.name)}</strong><small>${escapeHtml(member.role)} · ${escapeHtml(member.group_name)} · ${escapeHtml(timeRange)}</small></div><div class="actions"><button class="secondary" data-edit-member="${member.id}">编辑</button><button class="danger" data-delete-member="${member.id}">删除</button></div></div>`
+          ;(memberIsCurrent(member) ? currentContainer : formerContainer).appendChild(item)
         })
       } catch (error) {
-        container.textContent = error.message
+        currentContainer.textContent = error.message
+        formerContainer.textContent = error.message
       }
     }
 
@@ -560,7 +598,9 @@
       $('#memberId').value = member?.id || ''
       $('#memberName').value = member?.name || ''
       $('#memberRole').value = member?.role || ''
-      $('#memberYears').value = member?.years || ''
+      $('#memberJoinTime').value = member ? memberTimeValue(member, 'join_time') : ''
+      $('#memberLeaveTime').value = member ? memberTimeValue(member, 'leave_time') : ''
+      $('#memberIsCurrent').checked = member ? memberIsCurrent(member) : true
       renderMemberGroupOptions(member?.group_name || '')
       $('#memberPhoto').value = member?.photo_url || ''
       $('#memberGender').value = member?.gender || ''
@@ -582,7 +622,8 @@
       const id = $('#memberId').value
       const payload = {
         name: $('#memberName').value.trim(), role: $('#memberRole').value,
-        years: $('#memberYears').value, groupName: $('#memberGroup').value,
+        joinTime: $('#memberJoinTime').value, leaveTime: $('#memberLeaveTime').value,
+        isCurrent: $('#memberIsCurrent').checked, groupName: $('#memberGroup').value,
         photoUrl: $('#memberPhoto').value, gender: $('#memberGender').value,
         birthInfo: $('#memberBirth').value, nationality: $('#memberNationality').value,
         address: $('#memberAddress').value, email: $('#memberEmail').value,
@@ -599,7 +640,7 @@
       }
     })
 
-    $('#memberList').addEventListener('click', async (event) => {
+    $('#membersPanel').addEventListener('click', async (event) => {
       const editButton = event.target.closest('[data-edit-member]')
       const deleteButton = event.target.closest('[data-delete-member]')
       if (editButton) {

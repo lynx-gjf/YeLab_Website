@@ -6,6 +6,9 @@ interface Member {
   id: number
   name: string
   role: string
+  join_time: string
+  leave_time: string
+  is_current: number
   years: string
   group_name: string
   photo_url: string
@@ -40,6 +43,10 @@ const categories = ref<PeopleCategory[]>([
 const memberId = new URLSearchParams(window.location.search).get('id')
 const isDetailPage = Boolean(memberId)
 const selectedMember = computed(() => members.value.find(member => member.id === Number(memberId)) || null)
+const memberTime = (member: Member) => {
+  if (!member.join_time && !member.leave_time) return member.years
+  return [member.join_time, member.leave_time || (member.join_time && member.is_current ? 'Present' : '')].filter(Boolean).join(' – ')
+}
 
 const peopleSections = computed(() => categories.value
   .map(category => {
@@ -100,7 +107,7 @@ onMounted(async () => {
         <div class="person-profile-main">
           <h1>{{ selectedMember.name }}</h1>
           <p v-if="selectedMember.role" class="person-position">{{ selectedMember.role }}</p>
-          <p v-if="selectedMember.years" class="person-years">{{ selectedMember.years }}</p>
+          <p v-if="memberTime(selectedMember)" class="person-years">{{ memberTime(selectedMember) }}</p>
 
           <dl class="person-facts">
             <div v-if="selectedMember.gender"><dt>M/F</dt><dd>{{ selectedMember.gender }}</dd></div>
@@ -143,7 +150,7 @@ onMounted(async () => {
         </span>
         <span class="person-card-name">{{ member.name }}</span>
         <span v-if="member.role" class="person-card-role">{{ member.role }}</span>
-        <span v-else-if="member.years" class="person-card-role">{{ member.years }}</span>
+        <span v-else-if="memberTime(member)" class="person-card-role">{{ memberTime(member) }}</span>
       </a>
     </div>
   </section>
