@@ -32,12 +32,12 @@ interface PeopleCategory {
 }
 
 const categories = ref<PeopleCategory[]>([
+  { label: 'Faculty', groupName: 'Faculty' },
   { label: 'Post-Doctoral Fellows', groupName: 'Post-Doctoral Fellows' },
   { label: 'Doctoral Students', groupName: 'Doctoral Students' },
   { label: "Master's Students", groupName: "Master's Students" },
   { label: 'Undergraduates', groupName: 'Undergraduates' },
   { label: 'Research Assistant', groupName: 'Research Assistant' },
-  { label: 'Faculty', groupName: 'Faculty' },
   { label: 'Alumni', groupName: 'Alumni' },
 ])
 const memberId = new URLSearchParams(window.location.search).get('id')
@@ -55,7 +55,17 @@ const peopleSections = computed(() => categories.value
       members: members.value.filter(member => member.group_name === category.groupName),
     }
   })
-  .filter(section => section.members.length > 0))
+  .filter(section => section.members.length > 0)
+  .sort((a, b) => {
+    const rank = (groupName: string) => {
+      if (groupName === 'Faculty') return 0
+      if (groupName === 'Post-Doctoral Fellows') return 1
+      if (groupName === 'Doctoral Students') return 2
+      if (groupName === 'Alumni') return 4
+      return 3
+    }
+    return rank(a.category.groupName) - rank(b.category.groupName)
+  }))
 
 onMounted(async () => {
   try {
