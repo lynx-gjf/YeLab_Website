@@ -145,10 +145,11 @@
       <section class="panel" id="membersPanel">
         <div class="panel-head"><h2>成员列表</h2><button id="addMember" class="primary">新增成员</button></div>
         <div id="memberSchemaStatus" class="status"></div>
-        <h3>在组成员</h3>
-        <div id="currentMemberList" class="list"></div>
-        <h3 style="margin-top:24px">离组成员</h3>
-        <div id="formerMemberList" class="list"></div>
+        <div class="field" style="max-width:360px">
+          <label for="memberGroupFilter">按分组筛选</label>
+          <select id="memberGroupFilter"><option value="">全部分组</option></select>
+        </div>
+        <div id="memberList" class="list"></div>
       </section>
 
       <section class="panel" id="publicationsPanel">
@@ -180,10 +181,6 @@
         <div class="field"><label for="memberRole">职称</label><input id="memberRole"></div>
         <div class="field"><label for="memberJoinTime">进组时间</label><input id="memberJoinTime" placeholder="如：2024年9月"></div>
         <div class="field"><label for="memberLeaveTime">离组时间</label><input id="memberLeaveTime" placeholder="如：2026年6月"></div>
-        <div class="field wide" style="display:flex;align-items:center;gap:10px">
-          <input id="memberIsCurrent" type="checkbox" checked style="width:auto">
-          <label for="memberIsCurrent" style="margin:0">目前在组</label>
-        </div>
         <div class="field">
           <label for="memberGroup">分组</label>
           <select id="memberGroup" required>
@@ -520,6 +517,7 @@
       { label:'Research Assistant', groupName:'Research Assistant' },
       { label:'Alumni', groupName:'Alumni' },
     ]
+    let loadedMembers = []
 
     function renderMemberGroupOptions(selectedValue = $('#memberGroup').value) {
       const selectedCategory = peopleCategories.find(category => category.groupName === selectedValue)
@@ -541,15 +539,26 @@
         }
         peopleCategories = result.value
         renderMemberGroupOptions()
+        renderMemberGroupFilter()
         setStatus($('#memberGroupStatus'), '')
       } catch (error) {
         setStatus($('#memberGroupStatus'), error.message, 'error')
       }
     }
 
-    function memberIsCurrent(member) {
-      if (member.is_current !== undefined) return Boolean(member.is_current)
-      return member.group_name !== 'Alumni' && !/(?:离开时间|离组时间|出站时间)/.test(member.years || '')
+    function renderMemberGroupFilter() {
+      const filter = $('#memberGroupFilter')
+      const selectedValue = filter.value
+      const groupNames = [...new Set(loadedMembers.map(member => member.group_name).filter(Boolean))]
+        .sort((left, right) => left.localeCompare(right))
+      filter.innerHTML = `<option value="">全部分组</option>${groupNames.map(groupName => {
+        const category = peopleCategories.find(item => item.groupName === groupName)
+        const label = groupName === 'Alumni'
+          ? `${category?.label || groupName}（离组）`
+          : category?.label || groupName
+        return `<option value="${escapeHtml(groupName)}">${escapeHtml(label)}</option>`
+      }).join('')}`
+      filter.value = groupNames.includes(selectedValue) ? selectedValue : ''
     }
 
     function memberTimeValue(member, field) {
@@ -561,37 +570,43 @@
     }
 
     async function loadMembers() {
-      const currentContainer = $('#currentMemberList')
-      const formerContainer = $('#formerMemberList')
-      currentContainer.textContent = '加载中…'
-      formerContainer.textContent = '加载中…'
+      const container = $('#memberList')
+      container.textContent = '加载中…'
       try {
-        const members = await api('/api/members')
+        loadedMembers = await api('/api/members')
+        const members = loadedMembers
         const hasTimeFields = members.every((member) =>
-          'is_current' in member && 'join_time' in member && 'leave_time' in member
+          'join_time' in member && 'leave_time' in member
         )
         setStatus($('#memberSchemaStatus'), hasTimeFields
           ? ''
-          : '后台服务尚未完成成员字段迁移，请重启服务后再编辑进组/离组时间和在组状态。',
+          : '后台服务尚未完成成员时间字段迁移，请重启服务后再编辑进组/离组时间。',
         hasTimeFields ? '' : 'error')
-        currentContainer.innerHTML = ''
-        formerContainer.innerHTML = ''
-        const currentMembers = members.filter(memberIsCurrent)
-        const formerMembers = members.filter((member) => !memberIsCurrent(member))
-        if (!currentMembers.length) currentContainer.innerHTML = '<div class="status">暂无在组成员。</div>'
-        if (!formerMembers.length) formerContainer.innerHTML = '<div class="status">暂无离组成员。</div>'
-        members.forEach((member) => {
-          const item = document.createElement('div')
-          item.className = 'item'
-          const timeRange = [memberTimeValue(member, 'join_time'), memberTimeValue(member, 'leave_time')].filter(Boolean).join(' — ')
-          item.innerHTML = `<div class="item-row"><div class="item-main"><strong>${escapeHtml(member.name)}</strong><small>${escapeHtml(member.role)} · ${escapeHtml(member.group_name)} · ${escapeHtml(timeRange)}</small></div><div class="actions"><button class="secondary" data-edit-member="${member.id}">编辑</button><button class="danger" data-delete-member="${member.id}">删除</button></div></div>`
-          ;(memberIsCurrent(member) ? currentContainer : formerContainer).appendChild(item)
-        })
+        renderMemberGroupFilter()
+        renderMemberList()
       } catch (error) {
-        currentContainer.textContent = error.message
-        formerContainer.textContent = error.message
+        container.textContent = error.message
       }
     }
+
+    function renderMemberList() {
+      const container = $('#memberList')
+      const selectedGroup = $('#memberGroupFilter').value
+      const members = loadedMembers.filter(member => !selectedGroup || member.group_name === selectedGroup)
+      container.replaceChildren()
+      if (!members.length) {
+        container.innerHTML = '<div class="status">该分组暂无成员。</div>'
+        return
+      }
+      members.forEach((member) => {
+        const item = document.createElement('div')
+        item.className = 'item'
+        const timeRange = [memberTimeValue(member, 'join_time'), memberTimeValue(member, 'leave_time')].filter(Boolean).join(' — ')
+        item.innerHTML = `<div class="item-row"><div class="item-main"><strong>${escapeHtml(member.name)}</strong><small>${escapeHtml(member.role)} · ${escapeHtml(member.group_name)} · ${escapeHtml(timeRange)}</small></div><div class="actions"><button class="secondary" data-edit-member="${member.id}">编辑</button><button class="danger" data-delete-member="${member.id}">删除</button></div></div>`
+        container.appendChild(item)
+      })
+    }
+    $('#memberGroupFilter').addEventListener('change', renderMemberList)
 
     function openMember(member = null) {
       $('#memberModalTitle').textContent = member ? '编辑成员' : '新增成员'
@@ -600,7 +615,6 @@
       $('#memberRole').value = member?.role || ''
       $('#memberJoinTime').value = member ? memberTimeValue(member, 'join_time') : ''
       $('#memberLeaveTime').value = member ? memberTimeValue(member, 'leave_time') : ''
-      $('#memberIsCurrent').checked = member ? memberIsCurrent(member) : true
       renderMemberGroupOptions(member?.group_name || '')
       $('#memberPhoto').value = member?.photo_url || ''
       $('#memberGender').value = member?.gender || ''
@@ -623,7 +637,7 @@
       const payload = {
         name: $('#memberName').value.trim(), role: $('#memberRole').value,
         joinTime: $('#memberJoinTime').value, leaveTime: $('#memberLeaveTime').value,
-        isCurrent: $('#memberIsCurrent').checked, groupName: $('#memberGroup').value,
+        groupName: $('#memberGroup').value,
         photoUrl: $('#memberPhoto').value, gender: $('#memberGender').value,
         birthInfo: $('#memberBirth').value, nationality: $('#memberNationality').value,
         address: $('#memberAddress').value, email: $('#memberEmail').value,

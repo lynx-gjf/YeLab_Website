@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { fetchJson, mediaUrl } from './api'
 
 interface Member {
@@ -40,19 +40,27 @@ const categories = ref<PeopleCategory[]>([
   { label: 'Research Assistant', groupName: 'Research Assistant' },
   { label: 'Alumni', groupName: 'Alumni' },
 ])
-const memberId = new URLSearchParams(window.location.search).get('id')
+const searchParams = new URLSearchParams(window.location.search)
+const memberId = searchParams.get('id')
+const alumniView = searchParams.get('view') === 'alumni'
 const isDetailPage = Boolean(memberId)
+const peopleScrollStorageKey = 'people-scroll-position'
 const selectedMember = computed(() => members.value.find(member => member.id === Number(memberId)) || null)
+const peopleBackHref = alumniView ? 'members.html?view=alumni' : 'members.html'
 const memberTime = (member: Member) => {
   if (!member.join_time && !member.leave_time) return member.years
-  return [member.join_time, member.leave_time || (member.join_time && member.is_current ? 'Present' : '')].filter(Boolean).join(' – ')
+  return [member.join_time, member.leave_time || (member.join_time && member.group_name !== 'Alumni' ? 'Present' : '')].filter(Boolean).join(' – ')
 }
+const savePeopleScroll = () => sessionStorage.setItem(peopleScrollStorageKey, String(window.scrollY))
 
 const peopleSections = computed(() => categories.value
   .map(category => {
     return {
       category,
-      members: members.value.filter(member => member.group_name === category.groupName),
+      members: members.value.filter(member =>
+        member.group_name === category.groupName
+        && (alumniView ? category.groupName === 'Alumni' : category.groupName !== 'Alumni'),
+      ),
     }
   })
   .filter(section => section.members.length > 0)
@@ -83,6 +91,18 @@ onMounted(async () => {
     loadError.value = 'Unable to load members.'
   }
 
+  if (!isDetailPage) {
+    const savedScrollY = sessionStorage.getItem(peopleScrollStorageKey)
+    if (savedScrollY !== null) {
+      sessionStorage.removeItem(peopleScrollStorageKey)
+      const scrollY = Number(savedScrollY)
+      if (Number.isFinite(scrollY) && scrollY >= 0) {
+        await nextTick()
+        window.scrollTo({ top: scrollY })
+      }
+    }
+  }
+
   document.title = selectedMember.value
     ? `${selectedMember.value.name} — The Ye Group`
     : isDetailPage
@@ -97,7 +117,13 @@ onMounted(async () => {
     <a href="index.html" class="logo">Ye Group<small>Glycochemistry &amp; Glycopharmaceutical Research</small></a>
     <nav id="siteNav"><ul>
       <li><a href="index.html">Home</a></li><li><a href="prof-ye.html">Prof. Ye</a></li>
-      <li><a href="index.html#research">Research</a></li><li><a href="members.html">People</a></li>
+      <li class="nav-dropdown">
+        <button class="nav-dropdown-toggle" type="button" aria-expanded="false" aria-controls="peopleSubmenu">People</button>
+        <ul class="nav-submenu" id="peopleSubmenu">
+          <li><a href="members.html">Current Members</a></li>
+          <li><a href="members.html?view=alumni">Alumni</a></li>
+        </ul>
+      </li>
       <li><a href="publications.html">Publications</a></li><li><a href="news.html">News</a></li><li><a href="contact.html">Contact</a></li>
     </ul></nav>
     <button class="menu-toggle" id="menuToggle" aria-label="Toggle navigation">&#9776;</button>
@@ -108,7 +134,7 @@ onMounted(async () => {
   <p v-if="loadError" class="section-lead">{{ loadError }}</p>
   <template v-if="isDetailPage">
     <article v-if="selectedMember" class="person-detail-page">
-      <a class="people-back-link" href="members.html">← All People</a>
+      <a class="people-back-link" :href="peopleBackHref">← All People</a>
       <div class="person-profile">
         <div class="person-profile-photo">
           <img v-if="selectedMember.photo_url" :src="mediaUrl(selectedMember.photo_url)" :alt="selectedMember.name">
@@ -152,7 +178,8 @@ onMounted(async () => {
         v-for="member in section.members"
         :key="member.id"
         class="person-card"
-        :href="`members.html?id=${member.id}`"
+        :href="`members.html?id=${member.id}${alumniView ? '&view=alumni' : ''}`"
+        @click="savePeopleScroll"
       >
         <span class="person-card-photo">
           <img v-if="member.photo_url" :src="mediaUrl(member.photo_url)" :alt="member.name">

@@ -584,20 +584,19 @@ app.put('/api/home-slides', requireAuth, (req, res) => {
   res.json(normalized)
 })
 
-function memberCurrentFlag(body, fallback = 1) {
-  const value = body.isCurrent ?? body.is_current
-  if (value === undefined) return fallback
-  return value === true || value === 1 || value === '1' || value === 'true' ? 1 : 0
+function memberCurrentFlag(groupName) {
+  return groupName === 'Alumni' ? 0 : 1
 }
 
 app.get('/api/members', (_req, res) => {
   const rows = db.prepare('SELECT * FROM members ORDER BY sort_order, id').all()
-  res.json(rows)
+  res.json(rows.map(row => ({ ...row, is_current: memberCurrentFlag(row.group_name) })))
 })
 
 app.post('/api/members', requireAuth, (req, res) => {
   const name = typeof req.body?.name === 'string' ? req.body.name.trim() : ''
   if (!name) return res.status(400).json({ error: 'Member name is required' })
+  const groupName = String(req.body.groupName || req.body.group_name || '')
   const result = db.prepare(`
     INSERT INTO members (
       name, role, years, join_time, leave_time, is_current, group_name, photo_url,
@@ -611,8 +610,8 @@ app.post('/api/members', requireAuth, (req, res) => {
     String(req.body.years || ''),
     String(req.body.joinTime ?? req.body.join_time ?? ''),
     String(req.body.leaveTime ?? req.body.leave_time ?? ''),
-    memberCurrentFlag(req.body),
-    String(req.body.groupName || req.body.group_name || ''),
+    memberCurrentFlag(groupName),
+    groupName,
     String(req.body.photoUrl || req.body.photo_url || ''),
     String(req.body.gender || ''),
     String(req.body.birthInfo || req.body.birth_info || ''),
@@ -633,6 +632,7 @@ app.put('/api/members/:id', requireAuth, (req, res) => {
   if (!existing) return res.status(404).json({ error: 'Member not found' })
   const name = typeof req.body?.name === 'string' ? req.body.name.trim() : existing.name
   if (!name) return res.status(400).json({ error: 'Member name is required' })
+  const groupName = String(req.body.groupName ?? req.body.group_name ?? existing.group_name)
   db.prepare(`
     UPDATE members SET
       name = ?,
@@ -660,8 +660,8 @@ app.put('/api/members/:id', requireAuth, (req, res) => {
     String(req.body.years ?? existing.years),
     String(req.body.joinTime ?? req.body.join_time ?? existing.join_time),
     String(req.body.leaveTime ?? req.body.leave_time ?? existing.leave_time),
-    memberCurrentFlag(req.body, existing.is_current),
-    String(req.body.groupName ?? req.body.group_name ?? existing.group_name),
+    memberCurrentFlag(groupName),
+    groupName,
     String(req.body.photoUrl ?? req.body.photo_url ?? existing.photo_url),
     String(req.body.gender ?? existing.gender),
     String(req.body.birthInfo ?? req.body.birth_info ?? existing.birth_info),

@@ -23,16 +23,51 @@
       });
     }
 
+    var peopleMenu = nav ? nav.querySelector('.nav-dropdown') : null;
+    var peopleToggle = peopleMenu ? peopleMenu.querySelector('.nav-dropdown-toggle') : null;
+    if (peopleMenu && peopleToggle) {
+      peopleToggle.addEventListener('click', function () {
+        var isOpen = peopleMenu.classList.toggle('open');
+        peopleToggle.setAttribute('aria-expanded', String(isOpen));
+      });
+
+      nav.addEventListener('click', function (e) {
+        if (e.target.closest('.nav-submenu a')) {
+          peopleMenu.classList.remove('open');
+          peopleToggle.setAttribute('aria-expanded', 'false');
+        }
+      });
+
+      document.addEventListener('click', function (e) {
+        if (!peopleMenu.contains(e.target)) {
+          peopleMenu.classList.remove('open');
+          peopleToggle.setAttribute('aria-expanded', 'false');
+        }
+      });
+
+      peopleMenu.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+          peopleMenu.classList.remove('open');
+          peopleToggle.setAttribute('aria-expanded', 'false');
+          peopleToggle.focus();
+        }
+      });
+    }
+
     // Mark the nav item that points at the current file
     var here = location.pathname.split('/').pop() || 'index.html';
     var aliases = { '': 'index.html' };
     here = aliases[here] || here;
 
     document.querySelectorAll('nav a').forEach(function (a) {
-      var target = (a.getAttribute('href') || '').split('#')[0];
+      var target = (a.getAttribute('href') || '').split(/[?#]/)[0];
       if (!target) target = 'index.html';
       if (target === here) a.classList.add('current');
     });
+    if (here === 'members.html') {
+      var peopleButton = document.querySelector('.nav-dropdown-toggle');
+      if (peopleButton) peopleButton.classList.add('current');
+    }
   }
 
   /* ------------------------------------------------------------------

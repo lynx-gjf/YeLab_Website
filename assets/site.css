@@ -66,14 +66,16 @@ header {
     letter-spacing: 0.2px;
 }
 
-nav ul {
+#siteNav > ul {
     display: flex;
     list-style: none;
     gap: 28px;
     align-items: center;
 }
 
-nav a {
+nav a,
+.nav-dropdown-toggle {
+    font: inherit;
     text-decoration: none;
     color: #333;
     font-size: 15px;
@@ -82,11 +84,54 @@ nav a {
     transition: color 0.25s, border-color 0.25s;
 }
 
-nav a:hover { color: #0066cc; }
+nav a:hover,
+.nav-dropdown-toggle:hover { color: #0066cc; }
 
-nav a.current {
+nav a.current,
+.nav-dropdown-toggle.current {
     color: #0066cc;
     border-bottom-color: #0066cc;
+}
+
+.nav-dropdown {
+    position: relative;
+}
+
+.nav-dropdown-toggle {
+    background: none;
+    border: 0;
+    cursor: pointer;
+}
+
+.nav-submenu {
+    display: none !important;
+    list-style: none;
+    position: absolute;
+    top: 100%;
+    left: -21px;
+    min-width: 0;
+    padding: 8px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    background: #fff;
+    border: 1px solid #eee;
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+.nav-dropdown:hover > .nav-submenu,
+.nav-dropdown:focus-within > .nav-submenu,
+.nav-dropdown.open > .nav-submenu {
+    display: flex !important;
+}
+
+.nav-submenu a {
+    display: block;
+    font-size: 14px;
+    padding: 9px 12px;
+    border: 0;
+    white-space: nowrap;
 }
 
 .menu-toggle {
@@ -383,48 +428,68 @@ section { padding: 80px 0; }
 /* --------------------------------------------------------------------------
    Research areas
    -------------------------------------------------------------------------- */
-.research-areas {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-    gap: 32px;
+#research {
+    padding: 108px 0;
 }
 
-.research-card {
-    padding: 26px;
+#research .section-title {
+    font-size: 44px;
+    margin-bottom: 18px;
+}
+
+#research .section-lead {
+    max-width: 920px;
+    font-size: 20px;
+    margin-bottom: 64px;
+}
+
+#research .container {
+    max-width: 1500px;
+}
+
+#research .research-areas {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 40px;
+}
+
+#research .research-card {
+    padding: 38px;
     background: #fff;
     border: 1px solid #eee;
-    border-radius: 10px;
+    border-radius: 14px;
     transition: transform 0.3s, box-shadow 0.3s;
 }
 
-.research-card:hover {
+#research .research-card:hover {
     transform: translateY(-5px);
     box-shadow: 0 12px 30px rgba(0, 0, 0, 0.09);
 }
 
-.research-card .thumb {
-    height: 150px;
+#research .research-card .thumb {
+    height: 220px;
     border-radius: 8px;
-    margin-bottom: 20px;
+    margin-bottom: 28px;
     display: flex;
     align-items: center;
     justify-content: center;
     color: #fff;
-    font-size: 17px;
+    font-size: 21px;
     font-weight: 600;
     text-align: center;
     padding: 0 14px;
 }
 
-.research-card h3 {
-    font-size: 19px;
-    margin-bottom: 12px;
+#research .research-card h3 {
+    font-size: 24px;
+    margin-bottom: 18px;
     color: #1a1a1a;
 }
 
-.research-card p {
+#research .research-card p {
     color: #666;
-    font-size: 14.5px;
+    font-size: 18px;
+    line-height: 1.8;
 }
 
 /* --------------------------------------------------------------------------
@@ -1101,9 +1166,9 @@ footer {
 @media (max-width: 768px) {
     .header-inner { padding: 14px 20px; }
 
-    nav ul { display: none; }
+    #siteNav > ul { display: none; }
 
-    nav.open ul {
+    #siteNav.open > ul {
         display: flex;
         flex-direction: column;
         position: absolute;
@@ -1117,6 +1182,17 @@ footer {
         align-items: flex-start;
     }
 
+    #siteNav .nav-dropdown { width: 100%; }
+    #siteNav .nav-dropdown-toggle { width: 100%; text-align: left; }
+    #siteNav .nav-dropdown > .nav-submenu {
+        position: static;
+        min-width: 0;
+        padding: 0 0 0 12px;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+    }
+
     .menu-toggle { display: block; }
 
     .hero { padding: 64px 20px 56px; }
@@ -1126,6 +1202,13 @@ footer {
     section { padding: 52px 0; }
     .container { padding: 0 20px; }
     .section-title { font-size: 27px; }
+    #research { padding: 72px 0; }
+    #research .section-title { font-size: 34px; }
+    #research .section-lead { font-size: 17px; margin-bottom: 42px; }
+    #research .research-card { padding: 26px; }
+    #research .research-card .thumb { height: 185px; }
+    #research .research-card h3 { font-size: 21px; }
+    #research .research-card p { font-size: 16px; }
 
     .carousel-slide { padding: 22px 16px; gap: 16px; }
     .slide-title { font-size: 20px; }

@@ -9,8 +9,13 @@
             <ul>
                 <li><a href="index.html">Home</a></li>
                 <li><a href="prof-ye.html">Prof. Ye</a></li>
-                <li><a href="index.html#research">Research</a></li>
-                <li><a href="members.html">Members</a></li>
+                <li class="nav-dropdown">
+                    <button class="nav-dropdown-toggle" type="button" aria-expanded="false" aria-controls="peopleSubmenu">People</button>
+                    <ul class="nav-submenu" id="peopleSubmenu">
+                        <li><a href="members.html">Current Members</a></li>
+                        <li><a href="members.html?view=alumni">Alumni</a></li>
+                    </ul>
+                </li>
                 <li><a href="publications.html">Publications</a></li>
                 <li><a href="news.html">News</a></li>
                 <li><a href="contact.html">Contact</a></li>
