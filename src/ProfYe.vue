@@ -1,3 +1,40 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { fetchJson, mediaUrl } from './api'
+
+interface ProfileSection {
+  title: string
+  items: string[]
+}
+
+interface ProfileContent {
+  title: string
+  subtitle: string
+  imageUrl: string
+  name: string
+  intro: string[]
+  email: string
+  telephone: string
+  sections: ProfileSection[]
+}
+
+const profile = ref<ProfileContent | null>(null)
+const loadError = ref('')
+const isLoading = ref(true)
+
+onMounted(async () => {
+  try {
+    const result = await fetchJson<{ value: ProfileContent }>('/api/content/prof-ye')
+    profile.value = result.value
+  } catch (error) {
+    console.error('Unable to load Professor Ye profile:', error)
+    loadError.value = 'Unable to load this profile. Please make sure the website backend is running.'
+  } finally {
+    isLoading.value = false
+  }
+})
+</script>
+
 <template>
 <header>
     <div class="header-inner">
@@ -9,8 +46,9 @@
             <ul>
                 <li><a href="index.html">Home</a></li>
                 <li><a href="prof-ye.html">Prof. Ye</a></li>
+                <li><a href="prof-xiong.html">Prof. Xiong</a></li>
                 <li class="nav-dropdown">
-                    <button class="nav-dropdown-toggle" type="button" aria-expanded="false" aria-controls="peopleSubmenu">People</button>
+                    <a href="members.html">People</a>
                     <ul class="nav-submenu" id="peopleSubmenu">
                         <li><a href="members.html">Current Members</a></li>
                         <li><a href="members.html?view=alumni">Alumni</a></li>
@@ -27,46 +65,35 @@
 </header>
 
 <div class="page-head">
-    <h1>Prof. Xinshan Ye</h1>
-    <p>Principal Investigator &mdash; Glycochemistry &amp; Glycopharmaceutical Research</p>
+    <template v-if="profile">
+        <h1>{{ profile.title }}</h1>
+        <p>{{ profile.subtitle }}</p>
+    </template>
+    <h1 v-else>Professor Ye</h1>
 </div>
 
 <!-- ===================== Profile ===================== -->
 <section class="alt-bg">
     <div class="container">
-        <div class="about-content reveal">
+        <p v-if="isLoading" class="section-lead" role="status">Loading profile...</p>
+        <p v-else-if="loadError" class="section-lead" role="alert">{{ loadError }}</p>
+        <div v-else-if="profile" class="about-content">
             <div class="about-image">
-                <img src="/assets/prof-ye.png" alt="Professor Xinshan Ye">
+                <img :src="mediaUrl(profile.imageUrl)" :alt="profile.title">
             </div>
             <div class="about-text">
-                <h3>Xinshan Ye, Ph.D.</h3>
-                <p>Professor and Doctoral Supervisor at the School of Pharmaceutical Sciences, Peking University. National Science Fund for Distinguished Young Scholars recipient. Yangtze River Scholar. Chief Scientist of the National Key Research and Development Program (973 Program). Fellow of the Chinese Chemical Society.</p>
-
-                <h4>Education</h4>
-                <ul>
-                    <li>1981&ndash;1985&nbsp; B.S., Department of Chemistry, Wuhan University</li>
-                    <li>1985&ndash;1988&nbsp; M.S., Department of Chemistry, Wuhan University</li>
-                    <li>1993&ndash;1996&nbsp; Ph.D., Department of Chemistry, The Chinese University of Hong Kong</li>
-                    <li>1996&ndash;2000&nbsp; Postdoctoral Research, The Scripps Research Institute, USA</li>
-                </ul>
-
-                <h4>Professional Experience</h4>
-                <ul>
-                    <li>1988&ndash;1993&nbsp; Lecturer, Huazhong Agricultural University</li>
-                    <li>2000&ndash;present&nbsp; Professor, School of Pharmaceutical Sciences, Peking University</li>
-                    <li>2005&ndash;2012&nbsp; Director, State Key Laboratory of Natural and Biomimetic Drugs</li>
-                    <li>2016&ndash;present&nbsp; Associate Dean, School of Pharmaceutical Sciences, Peking University</li>
-                </ul>
-
-                <h4>Honors &amp; Awards</h4>
-                <ul>
-                    <li>Second Prize of National Natural Science Award of China, 2013 (first contributor)</li>
-                    <li>First Prize of Chinese Pharmaceutical Association Science &amp; Technology Award, 2011</li>
-                    <li>Second Prize of Natural Science Award, Ministry of Education, 2010</li>
-                    <li>13th Wu Jieping&ndash;Paul Janssen Medical &amp; Pharmaceutical Award, 2012</li>
-                    <li>Zhang Shuzheng Glycoscience Award for Outstanding Achievement, 2015</li>
-                    <li>Weishan Award for Natural Product Synthetic Chemistry, 2017</li>
-                </ul>
+                <h3>{{ profile.name }}</h3>
+                <p v-for="(paragraph, index) in profile.intro" :key="`intro-${index}`">{{ paragraph }}</p>
+                <p v-if="profile.email || profile.telephone">
+                    <strong v-if="profile.email">Email:</strong>
+                    <a v-if="profile.email" :href="`mailto:${profile.email}`">{{ profile.email }}</a>
+                    <strong v-if="profile.telephone"> Tel:</strong>
+                    <a v-if="profile.telephone" :href="`tel:${profile.telephone}`">{{ profile.telephone }}</a>
+                </p>
+                <template v-for="(section, index) in profile.sections" :key="`${section.title}-${index}`">
+                    <h4>{{ section.title }}</h4>
+                    <ul><li v-for="(item, itemIndex) in section.items" :key="`${index}-${itemIndex}`">{{ item }}</li></ul>
+                </template>
             </div>
         </div>
     </div>
@@ -85,6 +112,7 @@
             <ul>
                 <li><a href="index.html">Home</a></li>
                 <li><a href="prof-ye.html">Prof. Ye</a></li>
+                <li><a href="prof-xiong.html">Prof. Xiong</a></li>
                 <li><a href="index.html#research">Research Areas</a></li>
                 <li><a href="members.html">Members</a></li>
                 <li><a href="publications.html">Publications</a></li>

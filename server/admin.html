@@ -54,7 +54,30 @@
     .hidden { display:none !important; }
     .modal-backdrop { position:fixed; inset:0; background:rgba(15,23,42,.48); padding:20px; display:grid; place-items:center; z-index:20; }
     .modal { width:min(680px,100%); max-height:90vh; overflow:auto; background:#fff; border-radius:12px; padding:20px; }
+    .member-modal { display:flex; flex-direction:column; height:90vh; max-height:90vh; overflow:hidden; padding:0; }
+    .member-modal-sticky { flex:none; padding:10px 20px; background:#fff; border-bottom:1px solid var(--line); }
+    .member-modal-head { margin:0; }
+    .member-modal-actions { display:flex; align-items:center; gap:8px; flex-shrink:0; }
+    .member-modal-actions > button { width:108px; min-height:42px; padding:0 12px; display:inline-flex; align-items:center; justify-content:center; }
+    .member-modal-body { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:16px 20px 20px; }
+    #memberStatus,#publicationStatus,#newsStatus { min-height:0; margin-top:2px; }
     .preview { max-width:160px; max-height:100px; object-fit:cover; border-radius:8px; border:1px solid var(--line); }
+    .crop-modal { width:min(760px,100%); }
+    .crop-stage { position:relative; overflow:hidden; margin:0 auto 16px; background:#172033; touch-action:none; cursor:grab; user-select:none; }
+    .crop-stage:active { cursor:grabbing; }
+    .crop-stage img { position:absolute; max-width:none; pointer-events:none; }
+    .crop-controls { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+    .crop-controls .field { margin-bottom:8px; }
+    .crop-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:12px; }
+    .media-thumb { width:88px; height:66px; object-fit:cover; border:1px solid var(--line); border-radius:6px; background:#f7f8fa; }
+    .professor-section-card { border:1px solid var(--line); border-radius:10px; padding:10px; }
+    .professor-section-card .panel-head { margin-bottom:8px; }
+    .professor-section-card h3 { margin:0; font-size:16px; }
+    .professor-section-card .field { gap:5px; margin-bottom:8px; }
+    .professor-section-card textarea { min-height:64px; }
+    .contact-editor-column { width:min(620px,100%); }
+    .contact-editor-column .form-grid { grid-template-columns:1fr; }
+    .contact-editor-column .wide { grid-column:auto; }
     .slide-editor { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-top:16px; }
     .slide-edit-card { border:1px solid var(--line); border-radius:10px; padding:14px; min-width:0; }
     .slide-edit-card h3 { margin:0 0 12px; font-size:16px; }
@@ -64,7 +87,7 @@
     .slide-file-row input { min-width:0; padding:7px; }
     .home-settings { border:1px solid var(--line); border-radius:10px; padding:16px; margin:16px 0; }
     .home-background-preview { width:100%; max-height:220px; object-fit:cover; border-radius:8px; background:#edf1f5; margin:10px 0 16px; }
-    @media(max-width:760px) { .slide-editor { grid-template-columns:1fr; } }
+    @media(max-width:760px) { .slide-editor,.crop-controls { grid-template-columns:1fr; } }
     @media(max-width:760px) { .shell { grid-template-columns:1fr; } .sidebar { position:static; } .nav { grid-template-columns:repeat(2,1fr); } .sidebar-footer { margin-top:16px; } main { padding:16px; } .grid,.form-grid { grid-template-columns:1fr; } .wide { grid-column:auto; } }
   </style>
 </head>
@@ -85,6 +108,8 @@
       <div class="brand">The Ye Group</div>
       <nav class="nav">
         <button class="active" data-view="content">页面内容</button>
+        <button data-view="professors">教师介绍</button>
+        <button data-view="contact">联系方式</button>
         <button data-view="slides">首页轮播</button>
         <button data-view="members">成员管理</button>
         <button data-view="publications">论文管理</button>
@@ -105,8 +130,7 @@
           <select id="contentKey" aria-label="选择页面">
             <option value="home">首页</option><option value="members">成员页</option>
             <option value="people-menu">People 分类名称</option>
-            <option value="publications">论文页</option><option value="prof-ye">教授介绍</option>
-            <option value="contact">联系方式</option>
+            <option value="publications">论文页</option>
           </select>
         </div>
         <section id="homeSettings" class="home-settings hidden">
@@ -114,7 +138,7 @@
           <p class="status">设置首页标题区域的背景照片。更改后点击下方“保存页面内容”。</p>
           <img id="homeBackgroundPreview" class="home-background-preview" src="/uploads/group-photo.jpg" alt="首页背景预览">
           <div class="field"><label for="homeBackgroundUrl">背景图片地址</label><input id="homeBackgroundUrl" value="/uploads/group-photo.jpg"></div>
-          <div class="field"><label for="homeBackgroundFile">上传替换背景图片</label><input id="homeBackgroundFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></div>
+          <div class="field"><label for="homeBackgroundFile">上传替换背景图片</label><input id="homeBackgroundFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-image-crop data-crop-aspect="16:9"></div>
           <div class="field">
             <label for="homeBackgroundBlur">背景模糊：<span id="homeBackgroundBlurValue">2</span> px</label>
             <input id="homeBackgroundBlur" type="range" min="0" max="12" step="1" value="2">
@@ -129,6 +153,65 @@
         <div class="field"><label for="contentJson">内容</label><textarea id="contentJson" spellcheck="false"></textarea></div>
         <button id="saveContent" class="primary">保存页面内容</button>
         <div id="contentStatus" class="status"></div>
+      </section>
+
+      <section class="panel" id="professorsPanel">
+        <div class="panel-head">
+          <h2>教师介绍</h2>
+          <select id="professorProfileKey" aria-label="选择教师">
+            <option value="prof-ye">叶老师</option>
+            <option value="prof-xiong">熊老师</option>
+          </select>
+        </div>
+        <div class="form-grid">
+          <div class="field"><label for="professorTitle">页面标题</label><input id="professorTitle"></div>
+          <div class="field"><label for="professorName">姓名与学位</label><input id="professorName"></div>
+          <div class="field wide"><label for="professorSubtitle">页面副标题</label><input id="professorSubtitle"></div>
+          <div class="field wide">
+            <label for="professorImageUrl">照片地址</label>
+            <input id="professorImageUrl" placeholder="/uploads/xxx.jpg">
+            <div class="slide-file-row">
+              <input id="professorPhotoFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-image-crop data-crop-aspect="3:4">
+              <button id="uploadProfessorPhoto" type="button" class="secondary">上传照片</button>
+            </div>
+            <img id="professorImagePreview" class="preview hidden" alt="教师照片预览">
+          </div>
+          <div class="field"><label for="professorEmail">邮箱（可选）</label><input id="professorEmail"></div>
+          <div class="field"><label for="professorTelephone">电话（可选）</label><input id="professorTelephone"></div>
+          <div class="field wide"><label for="professorIntro">简介（每行一段）</label><textarea id="professorIntro" style="min-height:110px"></textarea></div>
+        </div>
+        <div class="panel-head">
+          <h2>内容栏目</h2>
+          <button id="addProfessorSection" type="button" class="secondary">新增栏目</button>
+        </div>
+        <div id="professorSections" class="list"></div>
+        <div class="panel-head" style="margin-top:20px">
+          <button id="saveProfessorProfile" type="button" class="primary">保存教师介绍</button>
+        </div>
+        <div id="professorStatus" class="status"></div>
+      </section>
+
+      <section class="panel" id="contactPanel">
+        <div class="contact-editor-column">
+          <div class="panel-head"><h2>联系方式</h2></div>
+          <div class="form-grid">
+            <div class="field"><label for="contactTitle">页面标题</label><input id="contactTitle"></div>
+            <div class="field wide"><label for="contactSubtitle">页面副标题</label><input id="contactSubtitle"></div>
+            <div class="field wide"><label for="contactAddress">地址</label><textarea id="contactAddress" rows="2"></textarea></div>
+            <div class="field"><label for="contactTelephone">电话</label><input id="contactTelephone"></div>
+            <div class="field"><label for="contactEmail">邮箱</label><input id="contactEmail" type="email"></div>
+            <div class="field wide"><label for="contactOffice">办公室</label><input id="contactOffice"></div>
+          </div>
+          <div class="panel-head" style="margin-top:20px">
+            <h2>相关链接</h2>
+            <button id="addContactLink" type="button" class="secondary">新增链接</button>
+          </div>
+          <div id="contactLinks" class="list"></div>
+          <div class="panel-head" style="margin-top:20px">
+            <button id="saveContact" type="button" class="primary">保存联系方式</button>
+          </div>
+          <div id="contactStatus" class="status"></div>
+        </div>
       </section>
 
       <section class="panel" id="slidesPanel">
@@ -164,8 +247,9 @@
 
       <section class="panel" id="mediaPanel">
         <div class="panel-head"><h2>图片上传</h2></div>
-        <div class="field"><label for="uploadFile">选择图片（JPEG、PNG、WebP 或 GIF，最大 10 MB）</label><input id="uploadFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></div>
+        <div class="field"><label for="uploadFile">选择图片（JPEG、PNG、WebP 或 GIF，最大 10 MB）</label><input id="uploadFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-image-crop></div>
         <button id="uploadButton" class="primary">上传图片</button>
+        <img id="uploadPreview" class="preview hidden" alt="裁切后的图片预览">
         <div id="uploadStatus" class="status"></div>
         <div id="mediaList" class="list" style="margin-top:16px"></div>
       </section>
@@ -173,81 +257,167 @@
   </section>
 
   <div id="memberModal" class="modal-backdrop hidden">
-    <form id="memberForm" class="modal">
-      <div class="panel-head"><h2 id="memberModalTitle">新增成员</h2><button type="button" class="secondary" data-close="memberModal">关闭</button></div>
-      <input type="hidden" id="memberId">
-      <div class="form-grid">
-        <div class="field"><label for="memberName">姓名</label><input id="memberName" required></div>
-        <div class="field"><label for="memberRole">职称</label><input id="memberRole"></div>
-        <div class="field"><label for="memberJoinTime">进组时间</label><input id="memberJoinTime" placeholder="如：2024年9月"></div>
-        <div class="field"><label for="memberLeaveTime">离组时间</label><input id="memberLeaveTime" placeholder="如：2026年6月"></div>
-        <div class="field">
-          <label for="memberGroup">分组</label>
-          <select id="memberGroup" required>
-            <option value="">请选择分组</option>
-            <option value="Post-Doctoral Fellows">Post-Doctoral Fellows</option>
-            <option value="Doctoral Students">Doctoral Students</option>
-            <option value="Master's Students">Master's Students</option>
-            <option value="Undergraduates">Undergraduates</option>
-            <option value="Research Assistant">Research Assistant</option>
-            <option value="Faculty">Faculty</option>
-            <option value="Alumni">Alumni</option>
-          </select>
-          <div id="memberGroupStatus" class="status"></div>
+    <form id="memberForm" class="modal member-modal">
+      <div class="member-modal-sticky">
+        <div class="panel-head member-modal-head">
+          <h2 id="memberModalTitle">新增成员</h2>
+          <div class="member-modal-actions">
+            <button class="primary" type="submit">保存成员</button>
+            <button type="button" class="secondary" data-close="memberModal">关闭</button>
+          </div>
         </div>
-        <div class="field wide"><label for="memberPhoto">照片地址</label><input id="memberPhoto" placeholder="/uploads/xxx.jpg"></div>
-        <div class="field"><label for="memberGender">性别</label><input id="memberGender"></div>
-        <div class="field"><label for="memberBirth">出生信息</label><input id="memberBirth"></div>
-        <div class="field"><label for="memberNationality">国籍</label><input id="memberNationality"></div>
-        <div class="field"><label for="memberAddress">地址</label><input id="memberAddress"></div>
-        <div class="field wide"><label for="memberEmail">邮箱</label><input id="memberEmail"></div>
-        <div class="field wide"><label for="memberEducation">教育经历（每行一条）</label><textarea id="memberEducation" style="min-height:110px"></textarea></div>
-        <div class="field wide"><label for="memberBiography">个人简介（每行一段）</label><textarea id="memberBiography" style="min-height:110px"></textarea></div>
-        <div class="field wide"><label for="memberPublications">论文（每行一条）</label><textarea id="memberPublications" style="min-height:110px"></textarea></div>
-        <div class="field"><label for="memberOrder">排序</label><input id="memberOrder" type="number" value="0"></div>
+        <div id="memberStatus" class="status"></div>
       </div>
-      <button class="primary" type="submit">保存成员</button><div id="memberStatus" class="status"></div>
+      <div class="member-modal-body">
+        <input type="hidden" id="memberId">
+        <div class="form-grid">
+          <div class="field"><label for="memberName">姓名</label><input id="memberName" required></div>
+          <div class="field"><label for="memberRole">职称</label><input id="memberRole"></div>
+          <div class="field"><label for="memberJoinTime">进组时间</label><input id="memberJoinTime" placeholder="如：2024年9月"></div>
+          <div class="field"><label for="memberLeaveTime">离组时间</label><input id="memberLeaveTime" placeholder="如：2026年6月"></div>
+          <div class="field">
+            <label for="memberGroup">分组</label>
+            <select id="memberGroup" required>
+              <option value="">请选择分组</option>
+              <option value="Post-Doctoral Fellows">Post-Doctoral Fellows</option>
+              <option value="Doctoral Students">Doctoral Students</option>
+              <option value="Master's Students">Master's Students</option>
+              <option value="Undergraduates">Undergraduates</option>
+              <option value="Research Assistant">Research Assistant</option>
+              <option value="Faculty">Faculty</option>
+              <option value="Alumni">Alumni</option>
+            </select>
+            <div id="memberGroupStatus" class="status"></div>
+          </div>
+          <div class="field wide">
+            <label for="memberPhoto">照片地址</label>
+            <input id="memberPhoto" placeholder="/uploads/xxx.jpg">
+            <div class="slide-file-row">
+              <input id="memberPhotoFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-image-crop data-crop-aspect="3:4">
+              <button id="uploadMemberPhoto" type="button" class="secondary">上传成员照片</button>
+            </div>
+            <img id="memberPhotoPreview" class="preview hidden" alt="成员照片预览">
+          </div>
+          <div class="field"><label for="memberGender">性别</label><input id="memberGender"></div>
+          <div class="field"><label for="memberBirth">出生信息</label><input id="memberBirth"></div>
+          <div class="field"><label for="memberNationality">国籍</label><input id="memberNationality"></div>
+          <div class="field"><label for="memberAddress">地址</label><input id="memberAddress"></div>
+          <div class="field wide"><label for="memberEmail">邮箱</label><input id="memberEmail"></div>
+          <div class="field wide"><label for="memberEducation">教育经历（每行一条）</label><textarea id="memberEducation" style="min-height:110px"></textarea></div>
+          <div class="field wide"><label for="memberBiography">个人简介（每行一段）</label><textarea id="memberBiography" style="min-height:110px"></textarea></div>
+          <div class="field wide"><label for="memberPublications">论文（每行一条）</label><textarea id="memberPublications" style="min-height:110px"></textarea></div>
+          <div class="field"><label for="memberOrder">排序</label><input id="memberOrder" type="number" value="0"></div>
+        </div>
+      </div>
     </form>
   </div>
 
   <div id="publicationModal" class="modal-backdrop hidden">
-    <form id="publicationForm" class="modal">
-      <div class="panel-head"><h2 id="publicationModalTitle">新增论文</h2><button type="button" class="secondary" data-close="publicationModal">关闭</button></div>
-      <input type="hidden" id="publicationId">
-      <div class="form-grid">
-        <div class="field wide"><label for="publicationTitle">标题</label><input id="publicationTitle" required></div>
-        <div class="field wide"><label for="publicationAuthors">作者</label><textarea id="publicationAuthors" style="min-height:90px"></textarea></div>
-        <div class="field"><label for="publicationJournal">期刊</label><input id="publicationJournal"></div>
-        <div class="field"><label for="publicationYear">年份</label><input id="publicationYear" type="number"></div>
-        <div class="field wide"><label for="publicationDoi">DOI 地址</label><input id="publicationDoi"></div>
-        <div class="field"><label for="publicationCategory">类型</label><select id="publicationCategory"><option>article</option><option>review</option><option>chapter</option></select></div>
-        <div class="field"><label for="publicationOrder">排序</label><input id="publicationOrder" type="number" value="0"></div>
-        <div class="field wide" style="display:flex;align-items:center;gap:10px">
-          <input id="publicationHighlight" type="checkbox" style="width:auto">
-          <label for="publicationHighlight" style="margin:0">Highlights（勾选后显示在首页）</label>
+    <form id="publicationForm" class="modal member-modal">
+      <div class="member-modal-sticky">
+        <div class="panel-head member-modal-head">
+          <h2 id="publicationModalTitle">新增论文</h2>
+          <div class="member-modal-actions">
+            <button class="primary" type="submit">保存论文</button>
+            <button type="button" class="secondary" data-close="publicationModal">关闭</button>
+          </div>
+        </div>
+        <div id="publicationStatus" class="status"></div>
+      </div>
+      <div class="member-modal-body">
+        <input type="hidden" id="publicationId">
+        <div class="form-grid">
+          <div class="field wide"><label for="publicationTitle">标题</label><input id="publicationTitle" required></div>
+          <div class="field wide"><label for="publicationAuthors">作者</label><textarea id="publicationAuthors" style="min-height:90px"></textarea></div>
+          <div class="field"><label for="publicationJournal">期刊</label><input id="publicationJournal"></div>
+          <div class="field"><label for="publicationYear">年份</label><input id="publicationYear" type="number"></div>
+          <div class="field wide"><label for="publicationDoi">DOI 地址</label><input id="publicationDoi"></div>
+          <div class="field"><label for="publicationCategory">类型</label><select id="publicationCategory"><option>article</option><option>review</option><option>chapter</option></select></div>
+          <div class="field"><label for="publicationOrder">排序</label><input id="publicationOrder" type="number" value="0"></div>
+          <div class="field wide" style="display:flex;align-items:center;gap:10px">
+            <input id="publicationHighlight" type="checkbox" style="width:auto">
+            <label for="publicationHighlight" style="margin:0">Highlights（勾选后显示在首页）</label>
+          </div>
         </div>
       </div>
-
-      <button class="primary" type="submit">保存论文</button><div id="publicationStatus" class="status"></div>
     </form>
   </div>
 
   <div id="newsModal" class="modal-backdrop hidden">
-    <form id="newsForm" class="modal">
-      <div class="panel-head"><h2 id="newsModalTitle">新增新闻</h2><button type="button" class="secondary" data-close="newsModal">关闭</button></div>
-      <input type="hidden" id="newsId">
-      <div class="form-grid">
-        <div class="field wide"><label for="newsTitle">标题</label><input id="newsTitle" required></div>
-        <div class="field wide"><label for="newsSummary">摘要</label><textarea id="newsSummary" style="min-height:90px"></textarea></div>
-        <div class="field wide"><label for="newsContent">正文</label><textarea id="newsContent" style="min-height:160px"></textarea></div>
-        <div class="field wide"><label for="newsImage">图片地址</label><input id="newsImage" placeholder="/uploads/xxx.jpg"></div>
-        <div class="field wide"><label for="newsLink">外部链接</label><input id="newsLink"></div>
-        <div class="field"><label for="newsDate">发布日期</label><input id="newsDate" type="datetime-local"></div>
-        <div class="field"><label for="newsPublished">状态</label><select id="newsPublished"><option value="1">已发布</option><option value="0">草稿</option></select></div>
-        <div class="field"><label for="newsOrder">排序</label><input id="newsOrder" type="number" value="0"></div>
+    <form id="newsForm" class="modal member-modal">
+      <div class="member-modal-sticky">
+        <div class="panel-head member-modal-head">
+          <h2 id="newsModalTitle">新增新闻</h2>
+          <div class="member-modal-actions">
+            <button class="primary" type="submit">保存新闻</button>
+            <button type="button" class="secondary" data-close="newsModal">关闭</button>
+          </div>
+        </div>
+        <div id="newsStatus" class="status"></div>
       </div>
-      <button class="primary" type="submit">保存新闻</button><div id="newsStatus" class="status"></div>
+      <div class="member-modal-body">
+        <input type="hidden" id="newsId">
+        <div class="form-grid">
+          <div class="field wide"><label for="newsTitle">标题</label><input id="newsTitle" required></div>
+          <div class="field wide"><label for="newsSummary">摘要</label><textarea id="newsSummary" style="min-height:90px"></textarea></div>
+          <div class="field wide"><label for="newsContent">正文</label><textarea id="newsContent" style="min-height:160px"></textarea></div>
+          <div class="field wide">
+            <label for="newsImage">Home 页面设置：首页新闻图片（列表封面）</label>
+            <p class="status">用于首页 News 栏目。选择图片后，可在裁切窗口手动选择比例（含 15:4）、拖动图片调整位置并缩放；确认裁切后再上传。</p>
+            <input id="newsImage" placeholder="/uploads/xxx.jpg">
+            <div class="slide-file-row">
+              <input id="newsImageFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-image-crop data-crop-aspect="original">
+              <button id="uploadNewsCover" type="button" class="secondary">上传首页图片</button>
+            </div>
+            <img id="newsImagePreview" class="preview hidden" alt="首页新闻图片预览">
+          </div>
+          <div class="field wide">
+            <label for="newsGallery">二级页面图片地址（每行一个）</label>
+            <p class="status">这些图片显示在新闻二级页面正文中，可一次选择并上传多张。</p>
+            <textarea id="newsGallery" placeholder="/uploads/photo-1.jpg&#10;/uploads/photo-2.jpg" style="min-height:110px"></textarea>
+            <div class="slide-file-row">
+              <input id="newsGalleryFiles" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple>
+              <button id="uploadNewsGallery" type="button" class="secondary">上传二级页面图片</button>
+            </div>
+          </div>
+          <div class="field wide"><label for="newsLink">外部链接</label><input id="newsLink"></div>
+          <div class="field">
+            <label for="newsShowOnHome">是否放在首页</label>
+            <input id="newsShowOnHome" type="checkbox" checked style="width:auto">
+          </div>
+          <div class="field"><label for="newsDate">发布日期</label><input id="newsDate" type="datetime-local"></div>
+          <div class="field"><label for="newsPublished">状态</label><select id="newsPublished"><option value="1">已发布</option><option value="0">草稿</option></select></div>
+          <div class="field"><label for="newsOrder">排序</label><input id="newsOrder" type="number" value="0"></div>
+        </div>
+      </div>
     </form>
+  </div>
+
+  <div id="imageCropModal" class="modal-backdrop hidden">
+    <section class="modal crop-modal" role="dialog" aria-modal="true" aria-labelledby="cropTitle">
+      <div class="panel-head"><h2 id="cropTitle">图片预览与裁切</h2><button id="cancelCrop" type="button" class="secondary">取消</button></div>
+      <p class="status">手动选择比例、拖动图片调整位置并缩放，满意后点击“应用裁切”。GIF 裁切后会保存当前帧。</p>
+      <div id="cropStage" class="crop-stage"><img id="cropImage" alt="待裁切图片"></div>
+      <div class="crop-controls">
+        <div class="field">
+          <label for="cropAspect">裁切比例</label>
+          <select id="cropAspect">
+            <option value="original">原图比例</option>
+            <option value="1:1">正方形 1:1</option>
+            <option value="3:4">竖图 3:4</option>
+            <option value="4:3">横图 4:3</option>
+            <option value="16:9">宽图 16:9</option>
+            <option value="15:4">超宽图 15:4</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="cropZoom">缩放：<span id="cropZoomValue">1.0</span> 倍</label>
+          <input id="cropZoom" type="range" min="1" max="3" step="0.05" value="1">
+        </div>
+      </div>
+      <div id="cropStatus" class="status"></div>
+      <div class="crop-actions"><button id="applyCrop" type="button" class="primary">应用裁切</button></div>
+    </section>
   </div>
 
   <script>
@@ -259,6 +429,250 @@
       element.textContent = message
       element.className = `status${type ? ` ${type}` : ''}`
     }
+
+    const croppedFiles = new WeakMap()
+    const cropPreviewUrls = new WeakMap()
+    const cropModal = $('#imageCropModal')
+    const cropStage = $('#cropStage')
+    const cropImage = $('#cropImage')
+    let activeCrop = null
+    let cropImageUrl = ''
+    let cropScale = 0
+    let cropLeft = 0
+    let cropTop = 0
+    let cropDrag = null
+    let loadedProfessorKey = 'prof-ye'
+    let professorDirty = false
+
+    function uploadStatusFor(input) {
+      if (input.id === 'homeBackgroundFile') return $('#homeSettingsStatus')
+      if (input.hasAttribute('data-slide-file')) return $('#slidesStatus')
+      if (input.id === 'memberPhotoFile') return $('#memberStatus')
+      if (input.id === 'professorPhotoFile') return $('#professorStatus')
+      return $('#uploadStatus')
+    }
+
+    function setCropPreview(input, file) {
+      const previousUrl = cropPreviewUrls.get(input)
+      if (previousUrl) URL.revokeObjectURL(previousUrl)
+      const previewUrl = URL.createObjectURL(file)
+      cropPreviewUrls.set(input, previewUrl)
+      if (input.id === 'homeBackgroundFile') {
+        $('#homeBackgroundPreview').src = previewUrl
+      } else if (input.hasAttribute('data-slide-file')) {
+        input.closest('[data-slide-index]').querySelector('[data-slide-preview]').src = previewUrl
+      } else if (input.id === 'memberPhotoFile') {
+        $('#memberPhotoPreview').src = previewUrl
+        $('#memberPhotoPreview').classList.remove('hidden')
+      } else if (input.id === 'professorPhotoFile') {
+        $('#professorImagePreview').src = previewUrl
+        $('#professorImagePreview').classList.remove('hidden')
+      } else {
+        $('#uploadPreview').src = previewUrl
+        $('#uploadPreview').classList.remove('hidden')
+      }
+    }
+
+    function clearCropPreview(input) {
+      const previewUrl = cropPreviewUrls.get(input)
+      if (previewUrl) URL.revokeObjectURL(previewUrl)
+      cropPreviewUrls.delete(input)
+      if (input.id === 'homeBackgroundFile') {
+        $('#homeBackgroundPreview').src = $('#homeBackgroundUrl').value
+      } else if (input.hasAttribute('data-slide-file')) {
+        const card = input.closest('[data-slide-index]')
+        card.querySelector('[data-slide-preview]').src = card.querySelector('[data-slide-field="imageUrl"]').value
+      } else if (input.id === 'memberPhotoFile') {
+        updateMemberPhotoPreview()
+      } else if (input.id === 'professorPhotoFile') {
+        updateProfessorImagePreview()
+      } else {
+        $('#uploadPreview').removeAttribute('src')
+        $('#uploadPreview').classList.add('hidden')
+      }
+    }
+
+    function markImageUploaded(input, url) {
+      croppedFiles.delete(input)
+      const previewUrl = cropPreviewUrls.get(input)
+      if (previewUrl) URL.revokeObjectURL(previewUrl)
+      cropPreviewUrls.delete(input)
+      input.value = ''
+      if (input.id === 'homeBackgroundFile') {
+        $('#homeBackgroundPreview').src = url
+      } else if (input.hasAttribute('data-slide-file')) {
+        input.closest('[data-slide-index]').querySelector('[data-slide-preview]').src = url
+      } else if (input.id === 'memberPhotoFile') {
+        $('#memberPhoto').value = url
+        updateMemberPhotoPreview()
+      } else if (input.id === 'professorPhotoFile') {
+        $('#professorImageUrl').value = url
+        updateProfessorImagePreview()
+      } else {
+        $('#uploadPreview').src = url
+        $('#uploadPreview').classList.remove('hidden')
+      }
+    }
+
+    function cropRatio() {
+      const selectedRatio = $('#cropAspect').value
+      if (selectedRatio === 'original') return cropImage.naturalWidth / cropImage.naturalHeight
+      const [width, height] = selectedRatio.split(':').map(Number)
+      return width / height
+    }
+
+    function renderCropImage(preserveCenter = true) {
+      if (!activeCrop || !cropImage.naturalWidth) return
+      const previousRect = cropStage.getBoundingClientRect()
+      const centerX = preserveCenter && cropScale
+        ? (previousRect.width / 2 - cropLeft) / cropScale
+        : cropImage.naturalWidth / 2
+      const centerY = preserveCenter && cropScale
+        ? (previousRect.height / 2 - cropTop) / cropScale
+        : cropImage.naturalHeight / 2
+      const ratio = cropRatio()
+      const maxWidth = Math.max(160, Math.min(640, cropModal.clientWidth - 48, window.innerWidth - 80))
+      const maxHeight = Math.max(160, Math.min(window.innerHeight * 0.48, 440))
+      const stageWidth = Math.min(maxWidth, maxHeight * ratio)
+      const stageHeight = stageWidth / ratio
+      cropStage.style.width = `${stageWidth}px`
+      cropStage.style.height = `${stageHeight}px`
+      const scaleToCover = Math.max(stageWidth / cropImage.naturalWidth, stageHeight / cropImage.naturalHeight)
+      cropScale = scaleToCover * Number($('#cropZoom').value)
+      cropLeft = stageWidth / 2 - centerX * cropScale
+      cropTop = stageHeight / 2 - centerY * cropScale
+      cropImage.style.width = `${cropImage.naturalWidth * cropScale}px`
+      cropImage.style.height = `${cropImage.naturalHeight * cropScale}px`
+      constrainCropImage()
+    }
+
+    function constrainCropImage() {
+      if (!activeCrop || !cropScale) return
+      const stageWidth = cropStage.clientWidth
+      const stageHeight = cropStage.clientHeight
+      const imageWidth = cropImage.naturalWidth * cropScale
+      const imageHeight = cropImage.naturalHeight * cropScale
+      cropLeft = Math.min(0, Math.max(stageWidth - imageWidth, cropLeft))
+      cropTop = Math.min(0, Math.max(stageHeight - imageHeight, cropTop))
+      cropImage.style.left = `${cropLeft}px`
+      cropImage.style.top = `${cropTop}px`
+    }
+
+    async function openImageCropper(input) {
+      const file = input.files[0]
+      if (!file) return
+      croppedFiles.delete(input)
+      clearCropPreview(input)
+      const status = uploadStatusFor(input)
+      if (!/^image\/(jpeg|png|webp|gif)$/.test(file.type)) {
+        input.value = ''
+        return setStatus(status, '请选择 JPEG、PNG、WebP 或 GIF 图片', 'error')
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        input.value = ''
+        return setStatus(status, '图片不能超过 10 MB', 'error')
+      }
+      activeCrop = { input, file }
+      $('#cropAspect').value = input.dataset.cropAspect || 'original'
+      $('#cropZoom').value = '1'
+      $('#cropZoomValue').textContent = '1.0'
+      setStatus($('#cropStatus'), file.type === 'image/gif' ? 'GIF 裁切后会保存当前帧。' : file.name)
+      cropModal.classList.remove('hidden')
+      if (cropImageUrl) URL.revokeObjectURL(cropImageUrl)
+      cropImageUrl = URL.createObjectURL(file)
+      cropImage.onload = () => renderCropImage(false)
+      cropImage.onerror = () => setStatus($('#cropStatus'), '图片无法预览，请换一张图片。', 'error')
+      cropImage.src = cropImageUrl
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      renderCropImage(false)
+    }
+
+    function cancelImageCrop() {
+      if (activeCrop) {
+        const { input } = activeCrop
+        croppedFiles.delete(input)
+        clearCropPreview(input)
+        input.value = ''
+        setStatus(uploadStatusFor(input), '已取消裁切', '')
+      }
+      activeCrop = null
+      cropScale = 0
+      cropModal.classList.add('hidden')
+      cropImage.removeAttribute('src')
+      if (cropImageUrl) URL.revokeObjectURL(cropImageUrl)
+      cropImageUrl = ''
+    }
+
+    async function applyImageCrop() {
+      if (!activeCrop || !cropScale) return
+      const { input, file } = activeCrop
+      const stageWidth = cropStage.clientWidth
+      const stageHeight = cropStage.clientHeight
+      const sourceWidth = Math.min(cropImage.naturalWidth, stageWidth / cropScale)
+      const sourceHeight = Math.min(cropImage.naturalHeight, stageHeight / cropScale)
+      const sourceX = Math.min(cropImage.naturalWidth - sourceWidth, Math.max(0, -cropLeft / cropScale))
+      const sourceY = Math.min(cropImage.naturalHeight - sourceHeight, Math.max(0, -cropTop / cropScale))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.max(1, Math.round(sourceWidth))
+      canvas.height = Math.max(1, Math.round(sourceHeight))
+      const context = canvas.getContext('2d')
+      if (!context) return setStatus($('#cropStatus'), '无法处理图片，请重试。', 'error')
+      const outputType = file.type === 'image/gif' ? 'image/png' : file.type
+      if (outputType === 'image/jpeg') {
+        context.fillStyle = '#fff'
+        context.fillRect(0, 0, canvas.width, canvas.height)
+      }
+      context.drawImage(cropImage, sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, canvas.width, canvas.height)
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, outputType, 0.92))
+      if (!blob) return setStatus($('#cropStatus'), '图片裁切失败，请重试。', 'error')
+      const resultType = blob.type || outputType
+      const extension = { 'image/jpeg':'jpg', 'image/png':'png', 'image/webp':'webp' }[resultType] || 'png'
+      const baseName = file.name.replace(/\.[^.]+$/, '')
+      const croppedFile = new File([blob], `${baseName}-cropped.${extension}`, { type: resultType, lastModified: Date.now() })
+      croppedFiles.set(input, croppedFile)
+      setCropPreview(input, croppedFile)
+      setStatus(uploadStatusFor(input), '裁切预览已生成，点击上传保存图片。', 'success')
+      activeCrop = null
+      cropScale = 0
+      cropModal.classList.add('hidden')
+      cropImage.removeAttribute('src')
+      if (cropImageUrl) URL.revokeObjectURL(cropImageUrl)
+      cropImageUrl = ''
+    }
+
+    function getCroppedUploadFile(input, status) {
+      const file = croppedFiles.get(input)
+      if (!file) {
+        setStatus(status, input.files[0] ? '请先在预览窗口应用裁切' : '请先选择图片', 'error')
+      }
+      return file
+    }
+
+    document.addEventListener('change', event => {
+      const input = event.target.closest('input[data-image-crop]')
+      if (input) openImageCropper(input)
+    })
+    $('#cropAspect').addEventListener('change', () => renderCropImage())
+    $('#cropZoom').addEventListener('input', () => {
+      $('#cropZoomValue').textContent = Number($('#cropZoom').value).toFixed(1)
+      renderCropImage()
+    })
+    $('#cropStage').addEventListener('pointerdown', event => {
+      if (!activeCrop) return
+      cropDrag = { x: event.clientX, y: event.clientY, left: cropLeft, top: cropTop }
+      cropStage.setPointerCapture(event.pointerId)
+    })
+    $('#cropStage').addEventListener('pointermove', event => {
+      if (!cropDrag) return
+      cropLeft = cropDrag.left + event.clientX - cropDrag.x
+      cropTop = cropDrag.top + event.clientY - cropDrag.y
+      constrainCropImage()
+    })
+    $('#cropStage').addEventListener('pointerup', () => { cropDrag = null })
+    $('#cropStage').addEventListener('pointercancel', () => { cropDrag = null })
+    $('#cancelCrop').addEventListener('click', cancelImageCrop)
+    $('#applyCrop').addEventListener('click', applyImageCrop)
+    window.addEventListener('resize', () => renderCropImage())
 
     async function api(url, options = {}) {
       const response = await fetch(url, { ...options, headers: { 'Content-Type': 'application/json', ...(options.headers || {}) } })
@@ -287,6 +701,8 @@
       adminView.classList.remove('hidden')
       $('#currentUser').textContent = `已登录：${username}`
       loadContent()
+      loadProfessorProfile()
+      loadContact()
       loadSlides()
       loadPeopleCategories()
       loadMembers()
@@ -321,7 +737,7 @@
         button.classList.add('active')
         document.querySelectorAll('.panel').forEach((panel) => panel.classList.remove('active'))
         $(`#${button.dataset.view}Panel`).classList.add('active')
-        const names = { content:'页面内容', slides:'首页轮播', members:'成员管理', publications:'论文管理', news:'新闻管理', media:'图片上传' }
+        const names = { content:'页面内容', professors:'教师介绍', contact:'联系方式', slides:'首页轮播', members:'成员管理', publications:'论文管理', news:'新闻管理', media:'图片上传' }
         $('#pageTitle').textContent = names[button.dataset.view]
       })
     })
@@ -349,6 +765,239 @@
       }
     }
 
+    function updateProfessorImagePreview() {
+      const preview = $('#professorImagePreview')
+      const url = $('#professorImageUrl').value.trim()
+      if (!url) {
+        preview.removeAttribute('src')
+        preview.classList.add('hidden')
+        return
+      }
+      preview.src = url
+      preview.classList.remove('hidden')
+    }
+
+    function renderProfessorSections(sections) {
+      $('#professorSections').innerHTML = sections.map((section, index) => `
+        <article class="professor-section-card" data-professor-section>
+          <div class="panel-head">
+            <h3>栏目 ${index + 1}</h3>
+            <button type="button" class="danger" data-remove-professor-section>删除栏目</button>
+          </div>
+          <div class="field">
+            <label>栏目名称</label>
+            <input data-professor-section-title value="${escapeHtml(section.title)}">
+          </div>
+          <div class="field">
+            <label>栏目内容（每行一条）</label>
+            <textarea data-professor-section-items rows="${Math.max(2, Math.min(section.items.length, 8))}">${escapeHtml(section.items.join('\n'))}</textarea>
+          </div>
+        </article>
+      `).join('')
+    }
+
+    async function loadProfessorProfile() {
+      const key = $('#professorProfileKey').value
+      setStatus($('#professorStatus'), '加载中…')
+      try {
+        const result = await api(`/api/content/${encodeURIComponent(key)}`)
+        const profile = result.value
+        if (!profile || typeof profile !== 'object' || Array.isArray(profile)
+          || typeof profile.title !== 'string' || typeof profile.subtitle !== 'string'
+          || typeof profile.imageUrl !== 'string' || typeof profile.name !== 'string'
+          || !Array.isArray(profile.intro) || !profile.intro.every(item => typeof item === 'string')
+          || typeof profile.email !== 'string' || typeof profile.telephone !== 'string'
+          || !Array.isArray(profile.sections)
+          || profile.sections.some(section => !section || typeof section.title !== 'string'
+            || !Array.isArray(section.items) || !section.items.every(item => typeof item === 'string'))) {
+          throw new Error('教师介绍数据格式不正确')
+        }
+        const photoInput = $('#professorPhotoFile')
+        croppedFiles.delete(photoInput)
+        clearCropPreview(photoInput)
+        photoInput.value = ''
+        $('#professorTitle').value = profile.title
+        $('#professorSubtitle').value = profile.subtitle
+        $('#professorName').value = profile.name
+        $('#professorImageUrl').value = profile.imageUrl
+        $('#professorEmail').value = profile.email
+        $('#professorTelephone').value = profile.telephone
+        $('#professorIntro').value = profile.intro.join('\n')
+        updateProfessorImagePreview()
+        renderProfessorSections(profile.sections)
+        loadedProfessorKey = key
+        professorDirty = false
+        setStatus($('#professorStatus'), `更新时间：${result.updatedAt}`)
+      } catch (error) {
+        setStatus($('#professorStatus'), error.message, 'error')
+      }
+    }
+
+    function renderContactLinks(links) {
+      $('#contactLinks').innerHTML = links.map((link, index) => `
+        <article class="professor-section-card" data-contact-link>
+          <div class="panel-head">
+            <h3>链接 ${index + 1}</h3>
+            <button type="button" class="danger" data-remove-contact-link>删除</button>
+          </div>
+          <div class="form-grid">
+            <div class="field"><label>链接名称</label><input data-contact-link-label value="${escapeHtml(link.label)}"></div>
+            <div class="field"><label>链接地址</label><input data-contact-link-url type="url" value="${escapeHtml(link.url)}"></div>
+          </div>
+        </article>
+      `).join('')
+    }
+
+    async function loadContact() {
+      setStatus($('#contactStatus'), '加载中…')
+      try {
+        const result = await api('/api/content/contact')
+        const contact = result.value
+        if (!contact || typeof contact !== 'object' || Array.isArray(contact)
+          || typeof contact.title !== 'string' || typeof contact.subtitle !== 'string'
+          || typeof contact.address !== 'string' || typeof contact.telephone !== 'string'
+          || typeof contact.email !== 'string' || typeof contact.office !== 'string'
+          || !Array.isArray(contact.links)
+          || contact.links.some(link => !link || typeof link.label !== 'string' || typeof link.url !== 'string')) {
+          throw new Error('联系方式数据格式不正确')
+        }
+        $('#contactTitle').value = contact.title
+        $('#contactSubtitle').value = contact.subtitle
+        $('#contactAddress').value = contact.address
+        $('#contactTelephone').value = contact.telephone
+        $('#contactEmail').value = contact.email
+        $('#contactOffice').value = contact.office
+        renderContactLinks(contact.links)
+        setStatus($('#contactStatus'), `更新时间：${result.updatedAt}`)
+      } catch (error) {
+        setStatus($('#contactStatus'), error.message, 'error')
+      }
+    }
+
+    $('#addContactLink').addEventListener('click', () => {
+      const links = [...$('#contactLinks').querySelectorAll('[data-contact-link]')].map(card => ({
+        label: card.querySelector('[data-contact-link-label]').value,
+        url: card.querySelector('[data-contact-link-url]').value,
+      }))
+      links.push({ label:'', url:'' })
+      renderContactLinks(links)
+    })
+    $('#contactLinks').addEventListener('click', event => {
+      const removeButton = event.target.closest('[data-remove-contact-link]')
+      if (removeButton) removeButton.closest('[data-contact-link]').remove()
+    })
+    $('#saveContact').addEventListener('click', async () => {
+      const links = [...$('#contactLinks').querySelectorAll('[data-contact-link]')].map(card => ({
+        label: card.querySelector('[data-contact-link-label]').value.trim(),
+        url: card.querySelector('[data-contact-link-url]').value.trim(),
+      }))
+      const contact = {
+        title: $('#contactTitle').value.trim(),
+        subtitle: $('#contactSubtitle').value.trim(),
+        address: $('#contactAddress').value.trim(),
+        telephone: $('#contactTelephone').value.trim(),
+        email: $('#contactEmail').value.trim(),
+        office: $('#contactOffice').value.trim(),
+        links,
+      }
+      if (!contact.title) return setStatus($('#contactStatus'), '页面标题不能为空', 'error')
+      if (!$('#contactEmail').checkValidity()) return setStatus($('#contactStatus'), '邮箱格式不正确', 'error')
+      if (links.some(link => !link.label || !link.url)) {
+        return setStatus($('#contactStatus'), '请填写每个相关链接的名称和地址，或删除空链接', 'error')
+      }
+      try {
+        for (const link of links) {
+          const url = new URL(link.url)
+          if (!['http:', 'https:'].includes(url.protocol)) throw new Error('相关链接仅支持 HTTP 或 HTTPS 地址')
+        }
+        await api('/api/content/contact', { method:'PUT', body:JSON.stringify({ value: contact }) })
+        setStatus($('#contactStatus'), '联系方式已保存', 'success')
+      } catch (error) {
+        setStatus($('#contactStatus'), error.message, 'error')
+      }
+    })
+
+    $('#professorProfileKey').addEventListener('change', async () => {
+      if (professorDirty && !confirm('当前修改尚未保存，确定切换教师吗？')) {
+        $('#professorProfileKey').value = loadedProfessorKey
+        return
+      }
+      await loadProfessorProfile()
+    })
+    $('#professorsPanel').addEventListener('input', event => {
+      if (event.target.id === 'professorImageUrl') updateProfessorImagePreview()
+      professorDirty = true
+    })
+    $('#addProfessorSection').addEventListener('click', () => {
+      const sections = [...$('#professorSections').querySelectorAll('[data-professor-section]')].map(card => ({
+        title: card.querySelector('[data-professor-section-title]').value,
+        items: card.querySelector('[data-professor-section-items]').value.split('\n'),
+      }))
+      sections.push({ title: '', items: [] })
+      renderProfessorSections(sections)
+      professorDirty = true
+    })
+    $('#professorSections').addEventListener('click', event => {
+      const removeButton = event.target.closest('[data-remove-professor-section]')
+      if (!removeButton) return
+      removeButton.closest('[data-professor-section]').remove()
+      professorDirty = true
+    })
+    $('#uploadProfessorPhoto').addEventListener('click', async () => {
+      const input = $('#professorPhotoFile')
+      const file = getCroppedUploadFile(input, $('#professorStatus'))
+      if (!file) return
+      const button = $('#uploadProfessorPhoto')
+      const form = new FormData()
+      form.append('file', file)
+      button.disabled = true
+      setStatus($('#professorStatus'), '教师照片上传中…')
+      try {
+        const response = await fetch('/api/uploads', { method:'POST', body:form })
+        const result = await response.json()
+        if (!response.ok) throw new Error(result.error || '教师照片上传失败')
+        markImageUploaded(input, result.url)
+        professorDirty = true
+        setStatus($('#professorStatus'), '照片已上传，请保存教师介绍以应用更改。', 'success')
+      } catch (error) {
+        setStatus($('#professorStatus'), error.message, 'error')
+      } finally {
+        button.disabled = false
+      }
+    })
+    $('#saveProfessorProfile').addEventListener('click', async () => {
+      const sections = [...$('#professorSections').querySelectorAll('[data-professor-section]')].map(card => ({
+        title: card.querySelector('[data-professor-section-title]').value.trim(),
+        items: card.querySelector('[data-professor-section-items]').value.split('\n').map(item => item.trim()).filter(Boolean),
+      }))
+      const profile = {
+        title: $('#professorTitle').value.trim(),
+        subtitle: $('#professorSubtitle').value.trim(),
+        imageUrl: $('#professorImageUrl').value.trim(),
+        name: $('#professorName').value.trim(),
+        intro: $('#professorIntro').value.split('\n').map(item => item.trim()).filter(Boolean),
+        email: $('#professorEmail').value.trim(),
+        telephone: $('#professorTelephone').value.trim(),
+        sections,
+      }
+      if (!profile.title || !profile.name || !profile.imageUrl) {
+        return setStatus($('#professorStatus'), '页面标题、姓名和照片地址不能为空', 'error')
+      }
+      if (sections.some(section => !section.title)) {
+        return setStatus($('#professorStatus'), '请填写每个栏目的名称或删除空栏目', 'error')
+      }
+      try {
+        const result = await api(`/api/content/${encodeURIComponent(loadedProfessorKey)}`, {
+          method:'PUT',
+          body:JSON.stringify({ value: profile }),
+        })
+        professorDirty = false
+        setStatus($('#professorStatus'), `已保存：${result.key}`, 'success')
+      } catch (error) {
+        setStatus($('#professorStatus'), error.message, 'error')
+      }
+    })
+
     $('#contentKey').addEventListener('change', loadContent)
     $('#homeBackgroundUrl').addEventListener('input', () => {
       $('#homeBackgroundPreview').src = $('#homeBackgroundUrl').value
@@ -360,8 +1009,9 @@
       $('#homeBackgroundOverlayValue').textContent = $('#homeBackgroundOverlay').value
     })
     $('#uploadHomeBackground').addEventListener('click', async () => {
-      const file = $('#homeBackgroundFile').files[0]
-      if (!file) return setStatus($('#homeSettingsStatus'), '请先选择图片', 'error')
+      const input = $('#homeBackgroundFile')
+      const file = getCroppedUploadFile(input, $('#homeSettingsStatus'))
+      if (!file) return
       const form = new FormData()
       form.append('file', file)
       setStatus($('#homeSettingsStatus'), '图片上传中…')
@@ -370,7 +1020,7 @@
         const result = await response.json()
         if (!response.ok) throw new Error(result.error || '图片上传失败')
         $('#homeBackgroundUrl').value = result.url
-        $('#homeBackgroundPreview').src = result.url
+        markImageUploaded(input, result.url)
         setStatus($('#homeSettingsStatus'), '上传成功，请点击“保存页面内容”应用到首页', 'success')
       } catch (error) {
         setStatus($('#homeSettingsStatus'), error.message, 'error')
@@ -395,7 +1045,7 @@
             <div class="field"><label>说明</label><textarea data-slide-field="description">${escapeHtml(slide.description)}</textarea></div>
             <div class="field"><label>图片地址</label><input data-slide-field="imageUrl" value="${escapeHtml(slide.imageUrl)}"></div>
             <div class="field"><label>图片来源说明</label><input data-slide-field="citation" value="${escapeHtml(slide.citation)}"></div>
-            <div class="slide-file-row"><input data-slide-file type="file" accept="image/jpeg,image/png,image/webp,image/gif"><button type="button" class="secondary" data-upload-slide="${index}">上传此图片</button></div>
+            <div class="slide-file-row"><input data-slide-file type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-image-crop data-crop-aspect="16:9"><button type="button" class="secondary" data-upload-slide="${index}">上传此图片</button></div>
           </article>
         `).join('')
         setStatus($('#slidesStatus'), '已加载四张首页轮播图片')
@@ -416,8 +1066,9 @@
       const button = event.target.closest('[data-upload-slide]')
       if (!button) return
       const card = button.closest('[data-slide-index]')
-      const file = card.querySelector('[data-slide-file]').files[0]
-      if (!file) return setStatus($('#slidesStatus'), '请选择该位置要上传的图片', 'error')
+      const input = card.querySelector('[data-slide-file]')
+      const file = getCroppedUploadFile(input, $('#slidesStatus'))
+      if (!file) return
       const form = new FormData()
       form.append('file', file)
       button.disabled = true
@@ -426,7 +1077,7 @@
         const result = await response.json()
         if (!response.ok) throw new Error(result.error || '图片上传失败')
         card.querySelector('[data-slide-field="imageUrl"]').value = result.url
-        card.querySelector('[data-slide-preview]').src = result.url
+        markImageUploaded(input, result.url)
         setStatus($('#slidesStatus'), `第 ${Number(button.dataset.uploadSlide) + 1} 张图片上传完成，请点击“保存轮播设置”`, 'success')
       } catch (error) {
         setStatus($('#slidesStatus'), error.message, 'error')
@@ -617,6 +1268,11 @@
       $('#memberLeaveTime').value = member ? memberTimeValue(member, 'leave_time') : ''
       renderMemberGroupOptions(member?.group_name || '')
       $('#memberPhoto').value = member?.photo_url || ''
+      updateMemberPhotoPreview()
+      const memberPhotoFile = $('#memberPhotoFile')
+      croppedFiles.delete(memberPhotoFile)
+      clearCropPreview(memberPhotoFile)
+      memberPhotoFile.value = ''
       $('#memberGender').value = member?.gender || ''
       $('#memberBirth').value = member?.birth_info || ''
       $('#memberNationality').value = member?.nationality || ''
@@ -651,6 +1307,43 @@
         await loadMembers()
       } catch (error) {
         setStatus($('#memberStatus'), error.message, 'error')
+      }
+    })
+
+    function updateMemberPhotoPreview() {
+      const preview = $('#memberPhotoPreview')
+      const url = $('#memberPhoto').value.trim()
+      if (!url) {
+        preview.removeAttribute('src')
+        preview.classList.add('hidden')
+        return
+      }
+      preview.src = url
+      preview.classList.remove('hidden')
+    }
+
+    $('#memberPhoto').addEventListener('input', updateMemberPhotoPreview)
+
+    $('#uploadMemberPhoto').addEventListener('click', async () => {
+      const input = $('#memberPhotoFile')
+      const status = $('#memberStatus')
+      const file = getCroppedUploadFile(input, status)
+      if (!file) return
+      const button = $('#uploadMemberPhoto')
+      const form = new FormData()
+      form.append('file', file)
+      button.disabled = true
+      setStatus(status, '成员照片上传中…')
+      try {
+        const response = await fetch('/api/uploads', { method:'POST', body:form })
+        const result = await response.json()
+        if (!response.ok) throw new Error(result.error || '成员照片上传失败')
+        markImageUploaded(input, result.url)
+        setStatus(status, '照片已上传，请保存成员以应用更改。', 'success')
+      } catch (error) {
+        setStatus(status, error.message, 'error')
+      } finally {
+        button.disabled = false
       }
     })
 
@@ -756,13 +1449,95 @@
       $('#newsSummary').value = item?.summary || ''
       $('#newsContent').value = item?.content || ''
       $('#newsImage').value = item?.image_url || ''
+      const coverInput = $('#newsImageFile')
+      croppedFiles.delete(coverInput)
+      clearCropPreview(coverInput)
+      coverInput.value = ''
+      $('#newsGalleryFiles').value = ''
+      $('#newsGallery').value = item?.gallery?.join('\n') || ''
+      updateNewsImagePreview()
       $('#newsLink').value = item?.link_url || ''
+      $('#newsShowOnHome').checked = item ? item.show_on_home !== 0 : true
       $('#newsDate').value = item?.published_at ? item.published_at.slice(0, 16).replace(' ', 'T') : ''
       $('#newsPublished').value = item ? String(item.published) : '1'
       $('#newsOrder').value = item?.sort_order || 0
       setStatus($('#newsStatus'), '')
       $('#newsModal').classList.remove('hidden')
     }
+
+    function updateNewsImagePreview() {
+      const preview = $('#newsImagePreview')
+      const url = $('#newsImage').value.trim()
+      if (!url) {
+        preview.removeAttribute('src')
+        preview.classList.add('hidden')
+        return
+      }
+      preview.src = url
+      preview.classList.remove('hidden')
+    }
+
+    async function uploadNewsImage(file) {
+      const form = new FormData()
+      form.append('file', file)
+      const response = await fetch('/api/uploads', { method:'POST', body:form })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || `图片上传失败（${response.status}）`)
+      return result.url
+    }
+
+    $('#newsImage').addEventListener('input', updateNewsImagePreview)
+    $('#uploadNewsCover').addEventListener('click', async () => {
+      const input = $('#newsImageFile')
+      const file = getCroppedUploadFile(input, $('#newsStatus'))
+      if (!file) return
+      const button = $('#uploadNewsCover')
+      button.disabled = true
+      setStatus($('#newsStatus'), '首页新闻图片上传中…')
+      try {
+        const url = await uploadNewsImage(file)
+        $('#newsImage').value = url
+        updateNewsImagePreview()
+        markImageUploaded(input, url)
+        setStatus($('#newsStatus'), '首页新闻图片已上传，请保存新闻以应用更改。', 'success')
+      } catch (error) {
+        setStatus($('#newsStatus'), error.message, 'error')
+      } finally {
+        button.disabled = false
+      }
+    })
+    $('#uploadNewsGallery').addEventListener('click', async () => {
+      const input = $('#newsGalleryFiles')
+      const files = [...input.files]
+      if (!files.length) return setStatus($('#newsStatus'), '请先选择二级页面图片', 'error')
+      const button = $('#uploadNewsGallery')
+      button.disabled = true
+      setStatus($('#newsStatus'), `正在上传二级页面图片（0/${files.length}）…`)
+      let uploaded = 0
+      const failed = []
+      try {
+        for (const file of files) {
+          try {
+            const url = await uploadNewsImage(file)
+            const gallery = $('#newsGallery').value.split(/\r?\n/).map(imageUrl => imageUrl.trim()).filter(Boolean)
+            if (!gallery.includes(url)) gallery.push(url)
+            $('#newsGallery').value = gallery.join('\n')
+            uploaded += 1
+            setStatus($('#newsStatus'), `正在上传二级页面图片（${uploaded}/${files.length}）…`)
+          } catch (error) {
+            failed.push(`${file.name}: ${error.message}`)
+          }
+        }
+        if (failed.length) {
+          setStatus($('#newsStatus'), `二级页面图片已上传 ${uploaded} 张，${failed.length} 张失败：${failed.join('；')}`, 'error')
+        } else {
+          setStatus($('#newsStatus'), `已上传 ${uploaded} 张二级页面图片，请保存新闻以应用更改。`, 'success')
+        }
+      } finally {
+        input.value = ''
+        button.disabled = false
+      }
+    })
 
     $('#addNews').addEventListener('click', () => openNews())
     $('#newsForm').addEventListener('submit', async (event) => {
@@ -774,7 +1549,9 @@
         summary: $('#newsSummary').value,
         content: $('#newsContent').value,
         imageUrl: $('#newsImage').value,
+        gallery: $('#newsGallery').value.split(/\r?\n/).map((imageUrl) => imageUrl.trim()).filter(Boolean),
         linkUrl: $('#newsLink').value,
+        showOnHome: $('#newsShowOnHome').checked,
         publishedAt: dateValue ? dateValue.replace('T', ' ') + ':00' : null,
         published: $('#newsPublished').value === '1',
         sortOrder: Number($('#newsOrder').value || 0),
@@ -814,20 +1591,28 @@
         return
       }
       const backdrop = event.target.closest('.modal-backdrop')
-      if (backdrop && event.target === backdrop) closeModal(backdrop.id)
+      if (backdrop && event.target === backdrop) {
+        if (backdrop.id === 'imageCropModal') cancelImageCrop()
+        else closeModal(backdrop.id)
+      }
     })
 
     document.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape') return
+      if (!cropModal.classList.contains('hidden')) {
+        cancelImageCrop()
+        return
+      }
       document.querySelectorAll('.modal-backdrop:not(.hidden)').forEach((modal) => {
         modal.classList.add('hidden')
       })
     })
 
     $('#uploadButton').addEventListener('click', async () => {
-      const file = $('#uploadFile').files[0]
+      const input = $('#uploadFile')
       const status = $('#uploadStatus')
-      if (!file) return setStatus(status, '请先选择图片', 'error')
+      const file = getCroppedUploadFile(input, status)
+      if (!file) return
       setStatus(status, '上传中…')
       const form = new FormData()
       form.append('file', file)
@@ -835,6 +1620,7 @@
         const response = await fetch('/api/uploads', { method:'POST', body:form })
         const result = await response.json()
         if (!response.ok) throw new Error(result.error || '上传失败')
+        markImageUploaded(input, result.url)
         setStatus(status, `上传成功：${result.url}`, 'success')
         await loadMedia()
       } catch (error) {
@@ -850,7 +1636,7 @@
         media.forEach((item) => {
           const row = document.createElement('div')
           row.className = 'item'
-          row.innerHTML = `<div class="item-row"><div class="item-main"><strong>${escapeHtml(item.filename)}</strong><small>${escapeHtml(item.url)} · ${Math.round(item.size / 1024)} KB</small></div><div class="actions"><button class="secondary" data-copy-media="${escapeHtml(item.url)}">复制地址</button><button class="danger" data-delete-media="${escapeHtml(item.filename)}">删除</button></div></div>`
+          row.innerHTML = `<div class="item-row"><img class="media-thumb" src="${escapeHtml(item.url)}" alt="${escapeHtml(item.filename)}"><div class="item-main"><strong>${escapeHtml(item.filename)}</strong><small>${escapeHtml(item.url)} · ${Math.round(item.size / 1024)} KB</small></div><div class="actions"><button class="secondary" data-copy-media="${escapeHtml(item.url)}">复制地址</button><button class="danger" data-delete-media="${escapeHtml(item.filename)}">删除</button></div></div>`
           container.appendChild(row)
         })
       } catch (error) {

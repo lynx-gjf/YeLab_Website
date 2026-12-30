@@ -22,6 +22,7 @@ export default defineConfig({
         members: 'members.html',
         publications: 'publications.html',
         profye: 'prof-ye.html',
+        profxiong: 'prof-xiong.html',
         contact: 'contact.html',
         news: 'news.html',
       },

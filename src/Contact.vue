@@ -1,3 +1,39 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { fetchJson } from './api'
+
+interface ContactLink {
+    label: string
+    url: string
+}
+
+interface ContactContent {
+    title: string
+    subtitle: string
+    address: string
+    telephone: string
+    email: string
+    office: string
+    links: ContactLink[]
+}
+
+const contact = ref<ContactContent | null>(null)
+const loadError = ref('')
+const isLoading = ref(true)
+
+onMounted(async () => {
+    try {
+        const result = await fetchJson<{ value: ContactContent }>('/api/content/contact')
+        contact.value = result.value
+    } catch (error) {
+        console.error('Unable to load contact information:', error)
+        loadError.value = 'Unable to load contact information. Please make sure the website backend is running.'
+    } finally {
+        isLoading.value = false
+    }
+})
+</script>
+
 <template>
 <header>
     <div class="header-inner">
@@ -9,8 +45,9 @@
             <ul>
                 <li><a href="index.html">Home</a></li>
                 <li><a href="prof-ye.html">Prof. Ye</a></li>
+                <li><a href="prof-xiong.html">Prof. Xiong</a></li>
                 <li class="nav-dropdown">
-                    <button class="nav-dropdown-toggle" type="button" aria-expanded="false" aria-controls="peopleSubmenu">People</button>
+                    <a href="members.html">People</a>
                     <ul class="nav-submenu" id="peopleSubmenu">
                         <li><a href="members.html">Current Members</a></li>
                         <li><a href="members.html?view=alumni">Alumni</a></li>
@@ -26,26 +63,31 @@
 </header>
 
 <div class="page-head">
-    <h1>Contact Us</h1>
-    <p>Get in touch with the Ye Group at Peking University</p>
+    <template v-if="contact">
+        <h1>{{ contact.title }}</h1>
+        <p>{{ contact.subtitle }}</p>
+    </template>
+    <h1 v-else>Contact</h1>
 </div>
 
 <!-- ===================== Contact ===================== -->
 <section class="alt-bg">
     <div class="container">
-        <div class="contact-content reveal">
+        <p v-if="isLoading" class="section-lead" role="status">Loading contact information...</p>
+        <p v-else-if="loadError" class="section-lead" role="alert">{{ loadError }}</p>
+        <div v-else-if="contact" class="contact-content">
             <div class="contact-info">
                 <h3>Contact Information</h3>
-                <p><strong>Address:</strong> Peking University Health Science Center, 38 Xueyuan Road, Beijing 100191, China</p>
-                <p><strong>Tel:</strong> +86-10-82805736</p>
-                <p><strong>Email:</strong> <a href="mailto:xinshan@bjmu.edu.cn">xinshan@bjmu.edu.cn</a></p>
-                <p><strong>Office:</strong> Medical Science and Technology Building, Peking University</p>
+                <p v-if="contact.address"><strong>Address:</strong> {{ contact.address }}</p>
+                <p v-if="contact.telephone"><strong>Tel:</strong> <a :href="`tel:${contact.telephone}`">{{ contact.telephone }}</a></p>
+                <p v-if="contact.email"><strong>Email:</strong> <a :href="`mailto:${contact.email}`">{{ contact.email }}</a></p>
+                <p v-if="contact.office"><strong>Office:</strong> {{ contact.office }}</p>
             </div>
-            <div class="contact-info">
+            <div v-if="contact.links.length" class="contact-info">
                 <h3>Related Links</h3>
-                <p><a href="https://sps.bjmu.edu.cn/" target="_blank" rel="noopener">School of Pharmaceutical Sciences, PKU</a></p>
-                <p><a href="https://www.bjmu.edu.cn/" target="_blank" rel="noopener">Peking University Health Science Center</a></p>
-                <p><a href="http://sklnbd.bjmu.edu.cn/" target="_blank" rel="noopener">State Key Laboratory of Natural and Biomimetic Drugs</a></p>
+                <p v-for="(link, index) in contact.links" :key="`${link.url}-${index}`">
+                    <a :href="link.url" target="_blank" rel="noopener">{{ link.label }}</a>
+                </p>
             </div>
         </div>
     </div>
@@ -64,6 +106,7 @@
             <ul>
                 <li><a href="index.html">Home</a></li>
                 <li><a href="prof-ye.html">Prof. Ye</a></li>
+                <li><a href="prof-xiong.html">Prof. Xiong</a></li>
                 <li><a href="index.html#research">Research Areas</a></li>
                 <li><a href="members.html">Members</a></li>
                 <li><a href="publications.html">Publications</a></li>

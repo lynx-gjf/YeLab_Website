@@ -17,6 +17,7 @@ interface NewsItem {
   image_url: string
   link_url: string
   published_at: string | null
+  show_on_home: number
 }
 
 interface Publication {
@@ -52,6 +53,10 @@ const heroStyle = computed(() => ({
   '--hero-overlay-opacity': String(Math.max(0, Math.min(100, Number(homeContent.value.backgroundOverlay ?? 79))) / 100),
 }))
 
+function newsDetailUrl(id: number) {
+  return `news.html?id=${encodeURIComponent(id)}`
+}
+
 function showSlide(index: number) {
   activeSlide.value = (index + homeSlides.value.length) % homeSlides.value.length
 }
@@ -80,7 +85,9 @@ onMounted(async () => {
   }
 
   try {
-    newsItems.value = (await fetchJson<NewsItem[]>('/api/news')).slice(0, 6)
+    newsItems.value = (await fetchJson<NewsItem[]>('/api/news'))
+      .filter((item) => item.show_on_home !== 0)
+      .slice(0, 6)
   } catch {
     newsItems.value = []
   }
@@ -109,8 +116,9 @@ onUnmounted(() => {
             <ul>
                 <li><a href="index.html">Home</a></li>
                 <li><a href="prof-ye.html">Prof. Ye</a></li>
+                <li><a href="prof-xiong.html">Prof. Xiong</a></li>
                 <li class="nav-dropdown">
-                    <button class="nav-dropdown-toggle" type="button" aria-expanded="false" aria-controls="peopleSubmenu">People</button>
+                    <a href="members.html">People</a>
                     <ul class="nav-submenu" id="peopleSubmenu">
                         <li><a href="members.html">Current Members</a></li>
                         <li><a href="members.html?view=alumni">Alumni</a></li>
@@ -210,10 +218,12 @@ onUnmounted(() => {
     <div class="container">
         <div class="pub-list">
             <article v-for="item in newsItems" :key="item.id" class="pub-item reveal is-visible">
-                <img v-if="item.image_url" :src="mediaUrl(item.image_url)" :alt="item.title" style="width:100%;max-height:220px;object-fit:cover;border-radius:8px;margin-bottom:12px;">
-                <span v-if="item.published_at" class="pub-year">{{ item.published_at.slice(0, 10) }}</span>
-                <h4>{{ item.title }}</h4>
-                <p v-if="item.summary" class="meta">{{ item.summary }}</p>
+                <a class="home-news-detail" :href="newsDetailUrl(item.id)">
+                    <img v-if="item.image_url" :src="mediaUrl(item.image_url)" :alt="item.title" style="width:100%;max-height:220px;object-fit:cover;border-radius:8px;margin-bottom:12px;">
+                    <span v-if="item.published_at" class="pub-year">{{ item.published_at.slice(0, 10) }}</span>
+                    <h4>{{ item.title }}</h4>
+                    <p v-if="item.summary" class="meta">{{ item.summary }}</p>
+                </a>
                 <a v-if="item.link_url" :href="item.link_url" target="_blank" rel="noopener" class="btn ghost">Read More</a>
             </article>
         </div>
@@ -257,6 +267,7 @@ onUnmounted(() => {
             <ul>
                 <li><a href="/">Home</a></li>
                 <li><a href="/prof-ye.html">Prof. Ye</a></li>
+                <li><a href="/prof-xiong.html">Prof. Xiong</a></li>
                 <li><a href="/#research">Research Areas</a></li>
                 <li><a href="/members.html">Members</a></li>
                 <li><a href="/publications.html">Publications</a></li>

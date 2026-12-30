@@ -64,10 +64,6 @@
       if (!target) target = 'index.html';
       if (target === here) a.classList.add('current');
     });
-    if (here === 'members.html') {
-      var peopleButton = document.querySelector('.nav-dropdown-toggle');
-      if (peopleButton) peopleButton.classList.add('current');
-    }
   }
 
   /* ------------------------------------------------------------------
@@ -162,7 +158,7 @@
         setTimeout(function () { el.classList.add('is-visible'); }, delay);
         io.unobserve(el);
       });
-    }, { threshold: 0.14, rootMargin: '0px 0px -40px 0px' });
+    }, { threshold: 0, rootMargin: '0px 0px -40px 0px' });
 
     items.forEach(function (el) { io.observe(el); });
 

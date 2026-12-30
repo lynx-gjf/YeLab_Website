@@ -55,9 +55,9 @@ onMounted(async () => {
   <div class="header-inner">
     <a href="index.html" class="logo">Ye Group<small>Glycochemistry &amp; Glycopharmaceutical Research</small></a>
     <nav id="siteNav"><ul>
-      <li><a href="index.html">Home</a></li><li><a href="prof-ye.html">Prof. Ye</a></li>
+      <li><a href="index.html">Home</a></li><li><a href="prof-ye.html">Prof. Ye</a></li><li><a href="prof-xiong.html">Prof. Xiong</a></li>
       <li class="nav-dropdown">
-        <button class="nav-dropdown-toggle" type="button" aria-expanded="false" aria-controls="peopleSubmenu">People</button>
+        <a href="members.html">People</a>
         <ul class="nav-submenu" id="peopleSubmenu">
           <li><a href="members.html">Current Members</a></li>
           <li><a href="members.html?view=alumni">Alumni</a></li>
@@ -113,7 +113,7 @@ onMounted(async () => {
   <div class="footer-content">
     <div class="footer-about"><h3>The Ye Group</h3><p>We are dedicated to research in glycochemistry, glycopharmaceutical chemistry and chemical glycobiology.</p></div>
     <div class="footer-links"><h4>Navigate</h4><ul>
-      <li><a href="/">Home</a></li><li><a href="/prof-ye.html">Prof. Ye</a></li>
+      <li><a href="/">Home</a></li><li><a href="/prof-ye.html">Prof. Ye</a></li><li><a href="/prof-xiong.html">Prof. Xiong</a></li>
       <li><a href="/members.html">Members</a></li><li><a href="/publications.html">Publications</a></li>
       <li><a href="/contact.html">Contact</a></li>
     </ul></div>

@@ -101,6 +101,8 @@ nav a.current,
     background: none;
     border: 0;
     cursor: pointer;
+    padding: 6px 4px;
+    font-size: 11px;
 }
 
 .nav-submenu {
@@ -577,6 +579,17 @@ section { padding: 80px 0; }
     transform: translateX(3px);
 }
 
+.home-news-detail {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+}
+
+.home-news-detail:focus-visible {
+    outline: 2px solid #0066cc;
+    outline-offset: 4px;
+}
+
 .pub-item h4 {
     font-size: 16px;
     margin-bottom: 8px;
@@ -739,6 +752,16 @@ section { padding: 80px 0; }
     gap: 28px 22px;
 }
 
+.people-grid.few-members {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.people-grid.few-members > .person-card {
+    flex: 0 0 calc((100% - 88px) / 5);
+}
+
 .person-card {
     display: flex;
     min-width: 0;
@@ -895,10 +918,12 @@ section { padding: 80px 0; }
 
 @media (max-width: 1000px) {
     .people-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px 18px; }
+    .people-grid.few-members > .person-card { flex-basis: calc((100% - 54px) / 4); }
 }
 
 @media (max-width: 760px) {
     .people-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 14px; }
+    .people-grid.few-members > .person-card { flex-basis: calc((100% - 28px) / 3); }
     .people-page { padding: 28px 20px 44px; }
     .person-profile { grid-template-columns: 170px minmax(0, 1fr); gap: 22px; padding: 22px; }
     .person-profile-photo { width: 170px; }
@@ -906,6 +931,7 @@ section { padding: 80px 0; }
 
 @media (max-width: 520px) {
     .people-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; }
+    .people-grid.few-members > .person-card { flex-basis: calc((100% - 12px) / 2); }
     .people-page { padding: 24px 14px 36px; }
     .people-title { font-size: 23px; }
     .person-profile { grid-template-columns: 1fr; padding: 18px; }
@@ -926,9 +952,26 @@ section { padding: 80px 0; }
     border-radius: 10px;
     overflow: hidden;
     box-shadow: 0 6px 18px rgba(20, 30, 50, 0.06);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
-.news-card > img {
+.news-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 24px rgba(20, 30, 50, 0.12);
+}
+
+.news-card-main {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+}
+
+.news-card-main:focus-visible {
+    outline: 3px solid #0066cc;
+    outline-offset: -3px;
+}
+
+.news-card-main > img {
     width: 100%;
     height: 170px;
     object-fit: cover;
@@ -937,6 +980,60 @@ section { padding: 80px 0; }
 .news-card-body { padding: 20px; }
 .news-card-body h2 { font-size: 20px; color: #111; margin-bottom: 10px; }
 .news-card-body p { color: #666; line-height: 1.6; margin-bottom: 14px; }
+.news-card-external { display: inline-block; margin: 0 20px 20px; }
+
+.news-detail {
+    max-width: 900px;
+    margin: 0 auto;
+}
+
+.news-back {
+    display: inline-block;
+    margin-bottom: 24px;
+    color: #0066cc;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.news-detail > h2 {
+    margin: 16px 0;
+    color: #111;
+    font-size: clamp(26px, 4vw, 36px);
+    text-align: center;
+}
+
+.news-detail-summary,
+.news-detail-content {
+    color: #555;
+    font-size: 17px;
+    line-height: 1.8;
+    text-indent: 2em;
+    white-space: pre-line;
+}
+
+.news-detail-image {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 75vh;
+    margin: 28px auto;
+    border-radius: 8px;
+    object-fit: contain;
+}
+
+.news-gallery {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    margin: 28px 0;
+}
+
+.news-gallery img {
+    display: block;
+    width: 100%;
+    height: auto;
+    object-fit: contain;
+}
 
 @media (max-width: 900px) {
     .news-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -944,6 +1041,7 @@ section { padding: 80px 0; }
 
 @media (max-width: 620px) {
     .news-grid { grid-template-columns: 1fr; }
+    .news-gallery { gap: 16px; }
 }
 
 .alumni-list {
@@ -1237,7 +1335,7 @@ footer {
     }
 
     #siteNav .nav-dropdown { width: 100%; }
-    #siteNav .nav-dropdown-toggle { width: 100%; text-align: left; }
+    #siteNav.open .nav-dropdown > .nav-submenu { display:flex !important; }
     #siteNav .nav-dropdown > .nav-submenu {
         position: static;
         min-width: 0;

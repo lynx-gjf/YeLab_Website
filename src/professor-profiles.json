@@ -1,0 +1,123 @@
+{
+  "prof-ye": {
+    "title": "Prof. Xinshan Ye",
+    "subtitle": "Principal Investigator - Glycochemistry & Glycopharmaceutical Research",
+    "imageUrl": "/assets/prof-ye.png",
+    "name": "Xinshan Ye, Ph.D.",
+    "intro": [
+      "Professor and Doctoral Supervisor at the School of Pharmaceutical Sciences, Peking University. National Science Fund for Distinguished Young Scholars recipient. Yangtze River Scholar. Chief Scientist of the National Key Research and Development Program (973 Program). Fellow of the Chinese Chemical Society."
+    ],
+    "email": "",
+    "telephone": "",
+    "sections": [
+      {
+        "title": "Education",
+        "items": [
+          "1981–1985  B.S., Department of Chemistry, Wuhan University",
+          "1985–1988  M.S., Department of Chemistry, Wuhan University",
+          "1993–1996  Ph.D., Department of Chemistry, The Chinese University of Hong Kong",
+          "1996–2000  Postdoctoral Research, The Scripps Research Institute, USA"
+        ]
+      },
+      {
+        "title": "Professional Experience",
+        "items": [
+          "1988–1993  Lecturer, Huazhong Agricultural University",
+          "2000–present  Professor, School of Pharmaceutical Sciences, Peking University",
+          "2005–2012  Director, State Key Laboratory of Natural and Biomimetic Drugs",
+          "2016–present  Associate Dean, School of Pharmaceutical Sciences, Peking University"
+        ]
+      },
+      {
+        "title": "Honors & Awards",
+        "items": [
+          "Second Prize of National Natural Science Award of China, 2013 (first contributor)",
+          "First Prize of Chinese Pharmaceutical Association Science & Technology Award, 2011",
+          "Second Prize of Natural Science Award, Ministry of Education, 2010",
+          "13th Wu Jieping–Paul Janssen Medical & Pharmaceutical Award, 2012",
+          "Zhang Shuzheng Glycoscience Award for Outstanding Achievement, 2015",
+          "Weishan Award for Natural Product Synthetic Chemistry, 2017"
+        ]
+      }
+    ]
+  },
+  "prof-xiong": {
+    "title": "Prof. De-Cai Xiong",
+    "subtitle": "Researcher and Doctoral Supervisor - Glycochemistry & Glycopharmaceutical Research",
+    "imageUrl": "/assets/prof-xiong.png",
+    "name": "De-Cai Xiong, Ph.D.",
+    "intro": [
+      "Researcher and doctoral supervisor at the School of Pharmaceutical Sciences, Peking University, and the State Key Laboratory of Natural and Biomimetic Drugs. He has served as an assistant researcher, associate researcher, and researcher at Peking University since 2010."
+    ],
+    "email": "decai@bjmu.edu.cn",
+    "telephone": "+86-10-82805732",
+    "sections": [
+      {
+        "title": "Education",
+        "items": [
+          "2001–2005  B.S. in Chemistry, Chemistry Base Class, School of Chemistry and Chemical Engineering, Lanzhou University",
+          "2005–2010  Ph.D. in Chemical Biology, School of Pharmaceutical Sciences, Peking University; advisor: Professor Xin-Shan Ye"
+        ]
+      },
+      {
+        "title": "Research Interests",
+        "items": [
+          "Photo- and electro-driven reactions in carbohydrate chemistry",
+          "New methods and strategies for glycosylation",
+          "Synthesis and biological evaluation of bioactive oligosaccharides, polysaccharides, and glycomimetics"
+        ]
+      },
+      {
+        "title": "Research Projects",
+        "items": [
+          "2023–2026  National Key Research and Development Program of China, Principal Investigator",
+          "2024–2027  National Natural Science Foundation of China (NSFC) General Program, Principal Investigator",
+          "2022–2025  NSFC General Program, Principal Investigator",
+          "2020–2023  NSFC General Program, Principal Investigator",
+          "2018–2021  NSFC General Program, Principal Investigator",
+          "2016–2019  NSFC General Program, Principal Investigator",
+          "2019–2020  National Science and Technology Major Project for Major New Drug Innovation, Subproject Leader",
+          "2014–2016  Beijing Natural Science Foundation, Principal Investigator",
+          "2012–2014  NSFC Young Scientists Fund, Principal Investigator"
+        ]
+      },
+      {
+        "title": "Honors & Awards",
+        "items": [
+          "Young Scientist Award, 5th Zhang Shuzheng Glycoscience Award, 2024",
+          "Outstanding Young Scholar Award, 3rd Zhang Tianmin Carbohydrate Drug Award, 2023",
+          "Selected for the National Young Talent Program, 2021",
+          "Outstanding Communist Party Member, Peking University Health Science Center, 2020 and 2016",
+          "Peking University Luye Pharma Outstanding Young Scholar Award, 2018",
+          "Outstanding Teacher, Peking University Health Science Center, 2015",
+          "Outstanding Young Professional, Peking University Health Science Center, 2015",
+          "Second-Class National Natural Science Award, 2013 (second contributor)",
+          "First-Class Science and Technology Award, Chinese Pharmaceutical Association, 2011 (second contributor)",
+          "Second-Class Natural Science Award, Ministry of Education, 2010 (second contributor)"
+        ]
+      },
+      {
+        "title": "Professional Service",
+        "items": [
+          "Executive Committee Member and Deputy Secretary-General, Sugar Vaccine Committee, China Vaccine Industry Association (2022–present)",
+          "Deputy Secretary-General, Carbohydrate Drugs Branch, China Biochemical Pharmaceutical Industry Association (2024–2028)",
+          "Committee Member, Carbohydrate Chemistry Committee, Chinese Chemical Society (2019–present)",
+          "Committee Member, Glycobiology Division, Biophysical Society of China (2025–present)",
+          "Director, Innovative Medicine and Medical Materials Branch, Chinese Society of Water Conservancy and Electric Power Medicine (2023–2028)",
+          "Editorial Board Member, Journal of Carbohydrate Chemistry (2023–present)"
+        ]
+      },
+      {
+        "title": "Selected Publications",
+        "items": [
+          "J. Zhang, Z.-X. Luo, X. Wu, et al., D.-C. Xiong*, \"Photosensitizer-free visible-light-promoted glycosylation enabled by 2-glycosyloxy tropone donors.\" Nature Communications, 2023, 14, 8025.",
+          "M.-M. Wei, Y.-F. Ma, G.-L. Zhang, Q. Li, D.-C. Xiong*, \"Urea-catalyzed N-glycosylation of amides/azacycles with glycosyl halides.\" Chemistry & Asian Journal, 2023, 23(18), e202300791.",
+          "K.-M. Liu, P.-Y. Wang, Z.-Y. Guo, D.-C. Xiong*, et al., \"Iterative Synthesis of 2-Deoxyoligosaccharides Enabled by Stereoselective Photoredox-catalyzed Glycosylation.\" Angewandte Chemie International Edition, 2022, 61, e202114726.",
+          "M. Liu, K.-M. Liu, D.-C. Xiong*, et al., \"Stereoselective Electro-2-Deoxyglycosylation from Glycals.\" Angewandte Chemie International Edition, 2020, 59, 15204–15208.",
+          "Y. Wu, D.-C. Xiong, S.-C. Chen, et al., \"Total synthesis of mycobacterial arabinogalactan containing 92 monosaccharide units.\" Nature Communications, 2017, 8, 14851.",
+          "R.-Z. Mao, F. Guo, D.-C. Xiong*, et al., \"Light-driven highly efficient glycosylation reactions.\" Organic Chemistry Frontiers, 2016, 3, 737–743."
+        ]
+      }
+    ]
+  }
+}

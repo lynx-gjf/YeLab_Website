@@ -93,11 +93,30 @@ db.exec(`
     link_url TEXT NOT NULL DEFAULT '',
     published_at TEXT,
     published INTEGER NOT NULL DEFAULT 1,
+    show_on_home INTEGER NOT NULL DEFAULT 1,
     sort_order INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 `)
+
+const newsGalleryMigration = 'add-news-gallery-v1'
+if (!db.prepare('SELECT name FROM schema_migrations WHERE name = ?').get(newsGalleryMigration)) {
+  const newsColumns = db.prepare('PRAGMA table_info(news)').all().map(column => column.name)
+  if (!newsColumns.includes('gallery_json')) {
+    db.exec("ALTER TABLE news ADD COLUMN gallery_json TEXT NOT NULL DEFAULT '[]'")
+  }
+  db.prepare('INSERT INTO schema_migrations (name) VALUES (?)').run(newsGalleryMigration)
+}
+
+const newsHomeVisibilityMigration = 'add-news-home-visibility-v1'
+if (!db.prepare('SELECT name FROM schema_migrations WHERE name = ?').get(newsHomeVisibilityMigration)) {
+  const newsColumns = db.prepare('PRAGMA table_info(news)').all().map(column => column.name)
+  if (!newsColumns.includes('show_on_home')) {
+    db.exec('ALTER TABLE news ADD COLUMN show_on_home INTEGER NOT NULL DEFAULT 1')
+  }
+  db.prepare('INSERT INTO schema_migrations (name) VALUES (?)').run(newsHomeVisibilityMigration)
+}
 
 const memberColumns = db.prepare('PRAGMA table_info(members)').all().map(column => column.name)
 const memberColumnDefinitions = {
@@ -171,6 +190,7 @@ if (userCount === 0) {
   }
 }
 
+const professorProfiles = JSON.parse(fs.readFileSync(path.join(rootDir, 'src', 'professor-profiles.json'), 'utf8'))
 const defaultContent = {
   home: {
     heroTitle: 'Welcome to The Ye Group',
@@ -192,8 +212,20 @@ const defaultContent = {
   ],
   members: { title: 'Group Members', lead: '', groups: [] },
   publications: { title: 'Publications', lead: '', items: [] },
-  'prof-ye': { title: 'Prof. Xinshan Ye', lead: '', sections: [] },
-  contact: { title: 'Contact Us', lead: '', address: '', telephone: '', email: '', office: '' },
+  ...professorProfiles,
+  contact: {
+    title: 'Contact Us',
+    subtitle: 'Get in touch with the Ye Group at Peking University',
+    address: 'Peking University Health Science Center, 38 Xueyuan Road, Beijing 100191, China',
+    telephone: '+86-10-82805736',
+    email: 'xinshan@bjmu.edu.cn',
+    office: 'Medical Science and Technology Building, Peking University',
+    links: [
+      { label: 'School of Pharmaceutical Sciences, PKU', url: 'https://sps.bjmu.edu.cn/' },
+      { label: 'Peking University Health Science Center', url: 'https://www.bjmu.edu.cn/' },
+      { label: 'State Key Laboratory of Natural and Biomimetic Drugs', url: 'http://sklnbd.bjmu.edu.cn/' },
+    ],
+  },
 }
 
 const defaultHomeSlides = [
@@ -232,6 +264,41 @@ const contentInsert = db.prepare(`
 `)
 for (const [key, value] of Object.entries(defaultContent)) {
   contentInsert.run(key, JSON.stringify(value))
+}
+const contactContentSeed = 'seed-managed-contact-content-v1'
+if (!db.prepare('SELECT name FROM schema_migrations WHERE name = ?').get(contactContentSeed)) {
+  const existingContact = db.prepare('SELECT value FROM page_content WHERE key = ?').get('contact')
+  if (existingContact) {
+    const savedContact = parseContent(existingContact.value)
+    if (savedContact && typeof savedContact === 'object' && !Array.isArray(savedContact)) {
+      const isUnconfigured = !savedContact.subtitle && !savedContact.lead
+        && !savedContact.address && !savedContact.telephone && !savedContact.email
+        && !savedContact.office
+      const migratedContact = isUnconfigured
+        ? defaultContent.contact
+        : {
+          ...defaultContent.contact,
+          ...savedContact,
+          subtitle: savedContact.subtitle || savedContact.lead || defaultContent.contact.subtitle,
+          links: Array.isArray(savedContact.links) ? savedContact.links : defaultContent.contact.links,
+        }
+      db.prepare("UPDATE page_content SET value = ?, updated_at = datetime('now') WHERE key = ?")
+        .run(JSON.stringify(migratedContact), 'contact')
+    }
+  }
+  db.prepare('INSERT INTO schema_migrations (name) VALUES (?)').run(contactContentSeed)
+}
+const professorProfileSeed = 'seed-managed-professor-profiles-v1'
+if (!db.prepare('SELECT name FROM schema_migrations WHERE name = ?').get(professorProfileSeed)) {
+  const existingYeProfile = db.prepare('SELECT value FROM page_content WHERE key = ?').get('prof-ye')
+  if (existingYeProfile) {
+    const savedProfile = parseContent(existingYeProfile.value)
+    if (savedProfile?.title === 'Prof. Xinshan Ye' && savedProfile.lead === '' && Array.isArray(savedProfile.sections) && savedProfile.sections.length === 0) {
+      db.prepare("UPDATE page_content SET value = ?, updated_at = datetime('now') WHERE key = ?")
+        .run(JSON.stringify(defaultContent['prof-ye']), 'prof-ye')
+    }
+  }
+  db.prepare('INSERT INTO schema_migrations (name) VALUES (?)').run(professorProfileSeed)
 }
 contentInsert.run('home-slides', JSON.stringify(defaultHomeSlides))
 contentInsert.run('home-slide-interval', JSON.stringify(6.5))
@@ -744,20 +811,33 @@ app.delete('/api/publications/:id', requireAuth, (req, res) => {
   res.status(204).end()
 })
 
+function serializeNewsRow(row) {
+  const { gallery_json: galleryJson, ...news } = row
+  return { ...news, gallery: JSON.parse(galleryJson || '[]') }
+}
+
+function normalizeNewsGallery(value) {
+  if (!Array.isArray(value) || value.some(imageUrl => typeof imageUrl !== 'string')) return null
+  return [...new Set(value.map(imageUrl => imageUrl.trim()).filter(Boolean))]
+}
+
 app.get('/api/news', (req, res) => {
   const includeUnpublished = getSession(req) !== null
   const rows = includeUnpublished
     ? db.prepare('SELECT * FROM news ORDER BY published_at DESC, sort_order, id DESC').all()
     : db.prepare("SELECT * FROM news WHERE published = 1 ORDER BY published_at DESC, sort_order, id DESC").all()
-  res.json(rows)
+  res.json(rows.map(serializeNewsRow))
 })
 
 app.post('/api/news', requireAuth, (req, res) => {
   const title = typeof req.body?.title === 'string' ? req.body.title.trim() : ''
   if (!title) return res.status(400).json({ error: 'News title is required' })
+  const gallery = normalizeNewsGallery(req.body?.gallery ?? [])
+  if (!gallery) return res.status(400).json({ error: 'News gallery must be a list of image URLs' })
+  const showOnHome = req.body.showOnHome === undefined ? 1 : (req.body.showOnHome === true ? 1 : 0)
   const result = db.prepare(`
-    INSERT INTO news (title, summary, content, image_url, link_url, published_at, published, sort_order)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO news (title, summary, content, image_url, link_url, published_at, published, show_on_home, sort_order, gallery_json)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     title,
     String(req.body.summary || ''),
@@ -766,9 +846,11 @@ app.post('/api/news', requireAuth, (req, res) => {
     String(req.body.linkUrl || req.body.link_url || ''),
     req.body.publishedAt || req.body.published_at || null,
     req.body.published === false ? 0 : 1,
+    showOnHome,
     Number.isFinite(Number(req.body.sortOrder ?? req.body.sort_order)) ? Number(req.body.sortOrder ?? req.body.sort_order) : 0,
+    JSON.stringify(gallery),
   )
-  res.status(201).json(db.prepare('SELECT * FROM news WHERE id = ?').get(result.lastInsertRowid))
+  res.status(201).json(serializeNewsRow(db.prepare('SELECT * FROM news WHERE id = ?').get(result.lastInsertRowid)))
 })
 
 app.put('/api/news/:id', requireAuth, (req, res) => {
@@ -777,10 +859,17 @@ app.put('/api/news/:id', requireAuth, (req, res) => {
   if (!existing) return res.status(404).json({ error: 'News not found' })
   const title = typeof req.body?.title === 'string' ? req.body.title.trim() : existing.title
   if (!title) return res.status(400).json({ error: 'News title is required' })
+  const gallery = req.body?.gallery === undefined
+    ? JSON.parse(existing.gallery_json || '[]')
+    : normalizeNewsGallery(req.body.gallery)
+  if (!gallery) return res.status(400).json({ error: 'News gallery must be a list of image URLs' })
+  const showOnHome = req.body.showOnHome === undefined
+    ? existing.show_on_home
+    : (req.body.showOnHome === true ? 1 : 0)
   db.prepare(`
     UPDATE news SET
       title = ?, summary = ?, content = ?, image_url = ?, link_url = ?, published_at = ?,
-      published = ?, sort_order = ?, updated_at = datetime('now')
+      published = ?, show_on_home = ?, sort_order = ?, gallery_json = ?, updated_at = datetime('now')
     WHERE id = ?
   `).run(
     title,
@@ -790,12 +879,14 @@ app.put('/api/news/:id', requireAuth, (req, res) => {
     String(req.body.linkUrl ?? req.body.link_url ?? existing.link_url),
     req.body.publishedAt ?? req.body.published_at ?? existing.published_at,
     req.body.published === undefined ? existing.published : (req.body.published ? 1 : 0),
+    showOnHome,
     Number.isFinite(Number(req.body.sortOrder ?? req.body.sort_order ?? existing.sort_order))
       ? Number(req.body.sortOrder ?? req.body.sort_order ?? existing.sort_order)
       : existing.sort_order,
+    JSON.stringify(gallery),
     id,
   )
-  res.json(db.prepare('SELECT * FROM news WHERE id = ?').get(id))
+  res.json(serializeNewsRow(db.prepare('SELECT * FROM news WHERE id = ?').get(id)))
 })
 
 app.delete('/api/news/:id', requireAuth, (req, res) => {
