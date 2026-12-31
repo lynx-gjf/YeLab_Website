@@ -87,6 +87,10 @@
     .slide-file-row input { min-width:0; padding:7px; }
     .home-settings { border:1px solid var(--line); border-radius:10px; padding:16px; margin:16px 0; }
     .home-background-preview { width:100%; max-height:220px; object-fit:cover; border-radius:8px; background:#edf1f5; margin:10px 0 16px; }
+    .table-wrap { overflow-x:auto; }
+    .stats-table { width:100%; border-collapse:collapse; text-align:left; }
+    .stats-table th,.stats-table td { border-bottom:1px solid var(--line); padding:11px 12px; }
+    .stats-table th { color:var(--muted); font-size:13px; }
     @media(max-width:760px) { .slide-editor,.crop-controls { grid-template-columns:1fr; } }
     @media(max-width:760px) { .shell { grid-template-columns:1fr; } .sidebar { position:static; } .nav { grid-template-columns:repeat(2,1fr); } .sidebar-footer { margin-top:16px; } main { padding:16px; } .grid,.form-grid { grid-template-columns:1fr; } .wide { grid-column:auto; } }
   </style>
@@ -114,6 +118,7 @@
         <button data-view="members">成员管理</button>
         <button data-view="publications">论文管理</button>
         <button data-view="news">新闻管理</button>
+        <button data-view="analytics">访问统计</button>
         <button data-view="media">图片上传</button>
       </nav>
       <div class="sidebar-footer">
@@ -243,6 +248,27 @@
       <section class="panel" id="newsPanel">
         <div class="panel-head"><h2>新闻列表</h2><button id="addNews" class="primary">新增新闻</button></div>
         <div id="newsList" class="list"></div>
+      </section>
+
+      <section class="panel" id="analyticsPanel">
+        <div class="panel-head"><h2>每日访客人数</h2><button id="refreshVisitStats" class="secondary">刷新</button></div>
+        <p class="status">按北京时间统计；同一浏览器同一天重复访问只计 1 人，不记录 IP 地址。数据保留最近 365 天。</p>
+        <div class="field" style="max-width:240px">
+          <label for="visitStatsRange">统计范围</label>
+          <select id="visitStatsRange">
+            <option value="7">最近 7 天</option>
+            <option value="30" selected>最近 30 天</option>
+            <option value="90">最近 90 天</option>
+            <option value="365">最近 365 天</option>
+          </select>
+        </div>
+        <div id="visitStatsStatus" class="status"></div>
+        <div class="table-wrap">
+          <table class="stats-table">
+            <thead><tr><th scope="col">日期</th><th scope="col">访客人数（浏览器去重）</th></tr></thead>
+            <tbody id="visitStatsRows"></tbody>
+          </table>
+        </div>
       </section>
 
       <section class="panel" id="mediaPanel">
@@ -737,10 +763,37 @@
         button.classList.add('active')
         document.querySelectorAll('.panel').forEach((panel) => panel.classList.remove('active'))
         $(`#${button.dataset.view}Panel`).classList.add('active')
-        const names = { content:'页面内容', professors:'教师介绍', contact:'联系方式', slides:'首页轮播', members:'成员管理', publications:'论文管理', news:'新闻管理', media:'图片上传' }
+        const names = { content:'页面内容', professors:'教师介绍', contact:'联系方式', slides:'首页轮播', members:'成员管理', publications:'论文管理', news:'新闻管理', analytics:'访问统计', media:'图片上传' }
         $('#pageTitle').textContent = names[button.dataset.view]
+        if (button.dataset.view === 'analytics') loadVisitStats()
       })
     })
+
+    async function loadVisitStats() {
+      const status = $('#visitStatsStatus')
+      const rows = $('#visitStatsRows')
+      setStatus(status, '加载中…')
+      rows.replaceChildren()
+      try {
+        const days = $('#visitStatsRange').value
+        const result = await api(`/api/analytics/visits?days=${encodeURIComponent(days)}`)
+        for (const visit of result.visits.slice().reverse()) {
+          const row = document.createElement('tr')
+          const dateCell = document.createElement('td')
+          const visitorsCell = document.createElement('td')
+          dateCell.textContent = visit.date
+          visitorsCell.textContent = `${visit.visitors} 人`
+          row.append(dateCell, visitorsCell)
+          rows.appendChild(row)
+        }
+        setStatus(status, `${result.startDate} 至 ${result.endDate}（${result.timeZone}）`, 'success')
+      } catch (error) {
+        setStatus(status, error.message, 'error')
+      }
+    }
+
+    $('#visitStatsRange').addEventListener('change', loadVisitStats)
+    $('#refreshVisitStats').addEventListener('click', loadVisitStats)
 
     async function loadContent() {
       const key = $('#contentKey').value

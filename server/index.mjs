@@ -50,6 +50,12 @@ db.exec(`
     applied_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
+  CREATE TABLE IF NOT EXISTS daily_visits (
+    visit_date TEXT NOT NULL,
+    visitor_hash TEXT NOT NULL,
+    PRIMARY KEY (visit_date, visitor_hash)
+  );
+
   CREATE TABLE IF NOT EXISTS members (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
@@ -520,6 +526,29 @@ function parseContent(value) {
   }
 }
 
+const siteTimeZone = 'Asia/Shanghai'
+
+function getSiteDate(date = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: siteTimeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date)
+}
+
+function shiftDate(dateString, days) {
+  const date = new Date(`${dateString}T00:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().slice(0, 10)
+}
+
+function secondsUntilNextSiteDate(date = new Date()) {
+  const [year, month, day] = getSiteDate(date).split('-').map(Number)
+  const nextMidnightUtc = Date.UTC(year, month - 1, day + 1) - 8 * 60 * 60 * 1000
+  return Math.max(1, Math.ceil((nextMidnightUtc - date.getTime()) / 1000))
+}
+
 const researchAssistantCategoryMigration = 'add-research-assistant-people-category-v1'
 if (!db.prepare('SELECT name FROM schema_migrations WHERE name = ?').get(researchAssistantCategoryMigration)) {
   const menuRow = db.prepare('SELECT value FROM page_content WHERE key = ?').get('people-menu')
@@ -538,6 +567,55 @@ if (!db.prepare('SELECT name FROM schema_migrations WHERE name = ?').get(researc
 
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', database: 'sqlite' })
+})
+
+let lastVisitCleanupDate = ''
+
+app.post('/api/analytics/visit', (req, res) => {
+  const visitDate = getSiteDate()
+  let visitorId = readCookies(req.headers.cookie).site_visitor
+  if (!visitorId || !/^[A-Za-z0-9_-]{43}$/.test(visitorId)) {
+    visitorId = crypto.randomBytes(32).toString('base64url')
+    res.setHeader(
+      'Set-Cookie',
+      `site_visitor=${visitorId}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${secondsUntilNextSiteDate()}${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`,
+    )
+  }
+
+  const visitorHash = sign(`site-visitor:${visitDate}:${visitorId}`)
+  db.prepare('INSERT OR IGNORE INTO daily_visits (visit_date, visitor_hash) VALUES (?, ?)')
+    .run(visitDate, visitorHash)
+
+  if (lastVisitCleanupDate !== visitDate) {
+    db.prepare('DELETE FROM daily_visits WHERE visit_date < ?').run(shiftDate(visitDate, -364))
+    lastVisitCleanupDate = visitDate
+  }
+
+  res.status(204).end()
+})
+
+app.get('/api/analytics/visits', requireAuth, (req, res) => {
+  const allowedRanges = new Set([7, 30, 90, 365])
+  const days = Number(req.query.days || 30)
+  if (!allowedRanges.has(days)) {
+    return res.status(400).json({ error: 'days must be one of 7, 30, 90, or 365' })
+  }
+
+  const endDate = getSiteDate()
+  const startDate = shiftDate(endDate, -(days - 1))
+  const counts = db.prepare(`
+    SELECT visit_date AS date, COUNT(*) AS visitors
+    FROM daily_visits
+    WHERE visit_date BETWEEN ? AND ?
+    GROUP BY visit_date
+  `).all(startDate, endDate)
+  const countsByDate = new Map(counts.map(row => [row.date, row.visitors]))
+  const visits = Array.from({ length: days }, (_, index) => {
+    const date = shiftDate(startDate, index)
+    return { date, visitors: countsByDate.get(date) || 0 }
+  })
+
+  res.json({ timeZone: siteTimeZone, startDate, endDate, visits })
 })
 
 app.post('/api/auth/login', (req, res) => {
