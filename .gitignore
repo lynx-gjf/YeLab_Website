@@ -26,5 +26,6 @@ dist-ssr
 # Backend runtime data
 .env
 data/*
+!data/website.sqlite
 uploads/*
 !uploads/.gitkeep

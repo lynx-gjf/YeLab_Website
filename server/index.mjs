@@ -12,6 +12,14 @@ const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const dataDir = path.join(rootDir, 'data')
 const uploadsDir = path.join(rootDir, 'uploads')
 const databaseFile = path.join(dataDir, 'website.sqlite')
+const username = (process.env.ADMIN_USERNAME || 'admin').trim()
+const configuredPassword = process.env.ADMIN_PASSWORD
+
+if (!configuredPassword) {
+  throw new Error('ADMIN_PASSWORD must be configured in the server environment')
+}
+
+const adminPasswordHash = bcrypt.hashSync(configuredPassword, 12)
 
 fs.mkdirSync(dataDir, { recursive: true })
 fs.mkdirSync(uploadsDir, { recursive: true })
@@ -31,13 +39,6 @@ const db = new DatabaseSync(databaseFile)
 db.exec(`
   PRAGMA foreign_keys = ON;
   PRAGMA journal_mode = WAL;
-
-  CREATE TABLE IF NOT EXISTS users (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    username TEXT NOT NULL UNIQUE,
-    password_hash TEXT NOT NULL,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
-  );
 
   CREATE TABLE IF NOT EXISTS page_content (
     key TEXT PRIMARY KEY,
@@ -106,6 +107,8 @@ db.exec(`
   );
 `)
 
+db.exec('DROP TABLE IF EXISTS users')
+
 const newsGalleryMigration = 'add-news-gallery-v1'
 if (!db.prepare('SELECT name FROM schema_migrations WHERE name = ?').get(newsGalleryMigration)) {
   const newsColumns = db.prepare('PRAGMA table_info(news)').all().map(column => column.name)
@@ -170,29 +173,6 @@ if (!sessionSecret) {
   } else {
     sessionSecret = crypto.randomBytes(48).toString('base64url')
     fs.writeFileSync(secretFile, sessionSecret, { mode: 0o600 })
-  }
-}
-
-const username = (process.env.ADMIN_USERNAME || 'admin').trim()
-const configuredPassword = process.env.ADMIN_PASSWORD
-const userCount = db.prepare('SELECT COUNT(*) AS count FROM users').get().count
-
-if (userCount === 0) {
-  const password = configuredPassword || crypto.randomBytes(18).toString('base64url')
-  const passwordHash = bcrypt.hashSync(password, 12)
-  db.prepare('INSERT INTO users (username, password_hash) VALUES (?, ?)').run(username, passwordHash)
-  if (!configuredPassword) {
-    console.warn(`[admin] Initial account: ${username}`)
-    console.warn(`[admin] Initial password: ${password}`)
-    console.warn('[admin] Store this password securely and set ADMIN_PASSWORD for subsequent starts.')
-  }
-} else if (configuredPassword) {
-  const passwordHash = bcrypt.hashSync(configuredPassword, 12)
-  const existing = db.prepare('SELECT id FROM users WHERE username = ?').get(username)
-  if (existing) {
-    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(passwordHash, existing.id)
-  } else {
-    db.prepare('INSERT INTO users (username, password_hash) VALUES (?, ?)').run(username, passwordHash)
   }
 }
 
@@ -503,9 +483,8 @@ function getSession(req) {
   }
   try {
     const session = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'))
-    if (!session.uid || session.exp < Date.now()) return null
-    const user = db.prepare('SELECT id, username FROM users WHERE id = ?').get(session.uid)
-    return user?.username === session.username ? user : null
+    if (session.uid !== 1 || session.username !== username || session.exp < Date.now()) return null
+    return { id: 1, username }
   } catch {
     return null
   }
@@ -625,11 +604,12 @@ app.post('/api/auth/login', (req, res) => {
     return res.status(400).json({ error: 'Username and password are required' })
   }
 
-  const user = db.prepare('SELECT * FROM users WHERE username = ?').get(usernameValue)
-  if (!user || !bcrypt.compareSync(password, user.password_hash)) {
+  const passwordMatches = bcrypt.compareSync(password, adminPasswordHash)
+  if (usernameValue !== username || !passwordMatches) {
     return res.status(401).json({ error: 'Invalid username or password' })
   }
 
+  const user = { id: 1, username }
   const token = createSession(user)
   res.setHeader('Set-Cookie', [
     `admin_session=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=Strict; Max-Age=${12 * 60 * 60}${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`,
