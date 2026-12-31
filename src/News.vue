@@ -72,6 +72,8 @@ function newsDetailUrl(id: number) {
           :key="photo"
           :src="mediaUrl(photo)"
           :alt="`${selectedNews.title} photo ${index + 1}`"
+          loading="lazy"
+          decoding="async"
         >
       </div>
       <p v-if="selectedNews.content" class="news-detail-content">{{ selectedNews.content }}</p>
@@ -93,7 +95,7 @@ function newsDetailUrl(id: number) {
     <div v-else class="news-grid">
       <article v-for="item in newsItems" :key="item.id" class="news-card">
         <a class="news-card-main" :href="newsDetailUrl(item.id)">
-          <img v-if="item.image_url" :src="mediaUrl(item.image_url)" :alt="item.title">
+          <img v-if="item.image_url" :src="mediaUrl(item.image_url)" :alt="item.title" loading="lazy" decoding="async">
           <div class="news-card-body">
             <span v-if="item.published_at" class="pub-year">{{ item.published_at.slice(0, 10) }}</span>
             <h2>{{ item.title }}</h2>

@@ -5,13 +5,16 @@ import { fileURLToPath } from 'node:url'
 import 'dotenv/config'
 import express from 'express'
 import multer from 'multer'
+import compression from 'compression'
 import bcrypt from 'bcryptjs'
+import sharp from 'sharp'
 import { DatabaseSync } from 'node:sqlite'
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const dataDir = path.join(rootDir, 'data')
 const uploadsDir = path.join(rootDir, 'uploads')
 const databaseFile = path.join(dataDir, 'website.sqlite')
+const maxPeopleImageBytes = 500_000
 const username = (process.env.ADMIN_USERNAME || 'admin').trim()
 const configuredPassword = process.env.ADMIN_PASSWORD
 
@@ -286,6 +289,19 @@ if (!db.prepare('SELECT name FROM schema_migrations WHERE name = ?').get(profess
   }
   db.prepare('INSERT INTO schema_migrations (name) VALUES (?)').run(professorProfileSeed)
 }
+const professorImagePathMigration = 'repair-prof-ye-image-path-v1'
+if (!db.prepare('SELECT name FROM schema_migrations WHERE name = ?').get(professorImagePathMigration)) {
+  const imageProfile = db.prepare('SELECT value FROM page_content WHERE key = ?').get('prof-ye')
+  const profile = imageProfile ? parseContent(imageProfile.value) : null
+  const webpSource = path.join(publicAssetsDir, 'prof-ye.webp')
+  const pngSource = path.join(publicAssetsDir, 'prof-ye.png')
+  if (profile?.imageUrl === '/assets/prof-ye.webp' && !fs.existsSync(webpSource) && fs.existsSync(pngSource)) {
+    profile.imageUrl = '/assets/prof-ye.png'
+    db.prepare("UPDATE page_content SET value = ?, updated_at = datetime('now') WHERE key = ?")
+      .run(JSON.stringify(profile), 'prof-ye')
+  }
+  db.prepare('INSERT INTO schema_migrations (name) VALUES (?)').run(professorImagePathMigration)
+}
 contentInsert.run('home-slides', JSON.stringify(defaultHomeSlides))
 contentInsert.run('home-slide-interval', JSON.stringify(6.5))
 
@@ -425,6 +441,7 @@ if (db.prepare('SELECT COUNT(*) AS count FROM members').get().count === 0) {
 
 const app = express()
 app.disable('x-powered-by')
+app.use(compression())
 app.use(express.json({ limit: '2mb' }))
 app.use((req, res, next) => {
   const allowedOrigin = process.env.PUBLIC_ORIGIN
@@ -971,6 +988,78 @@ const upload = multer({
   },
 })
 
+function directImagePath(urlPath) {
+  const filename = path.basename(urlPath)
+  const file = path.join(uploadsDir, filename)
+  return fs.existsSync(file) && fs.statSync(file).isFile() ? file : null
+}
+
+async function encodeWebpUnderLimit(inputPath, maxBytes) {
+  const metadata = await sharp(inputPath).metadata()
+  if (!metadata.width || !metadata.height || metadata.format === 'gif') {
+    throw new Error('Unsupported or animated image format')
+  }
+  let width = metadata.width
+  let quality = 84
+  for (let attempt = 0; attempt < 18; attempt += 1) {
+    const output = await sharp(inputPath)
+      .rotate()
+      .resize({ width, withoutEnlargement: true })
+      .webp({ quality, effort: 5 })
+      .toBuffer()
+    if (output.length <= maxBytes) return output
+    if (quality > 50) {
+      quality -= 8
+    } else {
+      width = Math.max(1, Math.floor(width * 0.85))
+      quality = 76
+    }
+  }
+  throw new Error(`Image cannot be compressed below ${maxBytes} bytes`)
+}
+
+async function writeOptimizedImage(sourcePath, targetPath, maxBytes) {
+  const output = await encodeWebpUnderLimit(sourcePath, maxBytes)
+  fs.mkdirSync(path.dirname(targetPath), { recursive: true })
+  const temporaryPath = `${targetPath}.${crypto.randomBytes(6).toString('hex')}.tmp`
+  try {
+    fs.writeFileSync(temporaryPath, output, { flag: 'wx' })
+    fs.renameSync(temporaryPath, targetPath)
+  } finally {
+    if (fs.existsSync(temporaryPath)) fs.unlinkSync(temporaryPath)
+  }
+  return output.length
+}
+
+function optimizedUploadTarget(urlPath) {
+  const filename = path.basename(urlPath)
+  const extension = path.extname(filename).toLowerCase()
+  const stem = filename.slice(0, -extension.length)
+  const outputName = `${stem}-${crypto.createHash('sha1').update(urlPath).digest('hex').slice(0, 8)}.webp`
+  return {
+    path: path.join(uploadsDir, outputName),
+    url: `/uploads/${outputName}`,
+  }
+}
+
+app.post('/api/media/compress-upload', requireAuth, async (req, res) => {
+  const urlPath = req.body?.url
+  if (typeof urlPath !== 'string' || !/^\/uploads\/[^/]+$/.test(urlPath)) {
+    return res.status(400).json({ error: 'Invalid uploaded image URL' })
+  }
+  const sourcePath = directImagePath(urlPath)
+  if (!sourcePath) return res.status(404).json({ error: 'Uploaded image not found' })
+
+  const originalBytes = fs.statSync(sourcePath).size
+  if (originalBytes <= maxPeopleImageBytes) {
+    return res.json({ url: urlPath, originalBytes, newBytes: originalBytes, compressed: false })
+  }
+
+  const target = optimizedUploadTarget(urlPath)
+  const newBytes = await writeOptimizedImage(sourcePath, target.path, maxPeopleImageBytes)
+  res.json({ url: target.url, originalBytes, newBytes, compressed: true })
+})
+
 app.post('/api/uploads', requireAuth, upload.single('file'), (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'Image file is required' })
   res.status(201).json({
@@ -1010,11 +1099,13 @@ app.delete('/api/media/:filename', requireAuth, (req, res) => {
 
 app.get('/admin', (_req, res) => {
   res.setHeader('X-Admin-Route', 'backend')
+  res.setHeader('Cache-Control', 'no-store')
   res.sendFile(path.join(rootDir, 'server', 'admin.html'))
 })
 
 app.get('/admin/', (_req, res) => {
   res.setHeader('X-Admin-Route', 'backend')
+  res.setHeader('Cache-Control', 'no-store')
   res.sendFile(path.join(rootDir, 'server', 'admin.html'))
 })
 
@@ -1028,8 +1119,24 @@ app.use((error, _req, res, _next) => {
 
 const distDir = path.join(rootDir, 'dist')
 if (fs.existsSync(distDir)) {
-  app.use(express.static(distDir))
-  app.use((_req, res) => res.sendFile(path.join(distDir, 'index.html')))
+  app.use(express.static(distDir, {
+    maxAge: 0,
+    setHeaders(res, filePath) {
+      const assetsDir = path.join(distDir, 'assets')
+      const relativeAssetPath = path.relative(assetsDir, filePath)
+      const isHashedAsset = relativeAssetPath
+        && !relativeAssetPath.startsWith('..')
+        && !path.isAbsolute(relativeAssetPath)
+        && /-[a-zA-Z0-9_-]{8,}\./.test(path.basename(filePath))
+      res.setHeader('Cache-Control', isHashedAsset
+        ? 'public, max-age=31536000, immutable'
+        : 'no-cache')
+    },
+  }))
+  app.use((_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache')
+    res.sendFile(path.join(distDir, 'index.html'))
+  })
 }
 
 const port = Number(process.env.PORT || 3000)

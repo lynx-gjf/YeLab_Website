@@ -145,7 +145,7 @@ onMounted(async () => {
       <a class="people-back-link" :href="peopleBackHref">← All People</a>
       <div class="person-profile">
         <div class="person-profile-photo">
-          <img v-if="selectedMember.photo_url" :src="mediaUrl(selectedMember.photo_url)" :alt="selectedMember.name">
+          <img v-if="selectedMember.photo_url" :src="mediaUrl(selectedMember.photo_url)" :alt="selectedMember.name" loading="lazy" decoding="async">
           <span v-else>+</span>
         </div>
         <div class="person-profile-main">
@@ -190,7 +190,7 @@ onMounted(async () => {
         @click="savePeopleScroll"
       >
         <span class="person-card-photo">
-          <img v-if="member.photo_url" :src="mediaUrl(member.photo_url)" :alt="member.name">
+          <img v-if="member.photo_url" :src="mediaUrl(member.photo_url)" :alt="member.name" loading="lazy" decoding="async">
           <span v-else class="person-photo-placeholder">+</span>
         </span>
         <span class="person-card-name">{{ member.name }}</span>

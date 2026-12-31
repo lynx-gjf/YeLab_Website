@@ -323,6 +323,8 @@
               <button id="uploadMemberPhoto" type="button" class="secondary">上传成员照片</button>
             </div>
             <img id="memberPhotoPreview" class="preview hidden" alt="成员照片预览">
+            <button id="compressMemberPhoto" type="button" class="secondary" disabled>压缩刚才上传的图片（≤500 KB）</button>
+            <div id="memberPhotoCompressStatus" class="status"></div>
           </div>
           <div class="field"><label for="memberGender">性别</label><input id="memberGender"></div>
           <div class="field"><label for="memberBirth">出生信息</label><input id="memberBirth"></div>
@@ -469,6 +471,7 @@
     let cropDrag = null
     let loadedProfessorKey = 'prof-ye'
     let professorDirty = false
+    let recentlyUploadedMemberPhotoUrl = ''
 
     function uploadStatusFor(input) {
       if (input.id === 'homeBackgroundFile') return $('#homeSettingsStatus')
@@ -1326,6 +1329,9 @@
       croppedFiles.delete(memberPhotoFile)
       clearCropPreview(memberPhotoFile)
       memberPhotoFile.value = ''
+      recentlyUploadedMemberPhotoUrl = ''
+      $('#compressMemberPhoto').disabled = true
+      setStatus($('#memberPhotoCompressStatus'), '')
       $('#memberGender').value = member?.gender || ''
       $('#memberBirth').value = member?.birth_info || ''
       $('#memberNationality').value = member?.nationality || ''
@@ -1375,7 +1381,11 @@
       preview.classList.remove('hidden')
     }
 
-    $('#memberPhoto').addEventListener('input', updateMemberPhotoPreview)
+    $('#memberPhoto').addEventListener('input', () => {
+      updateMemberPhotoPreview()
+      recentlyUploadedMemberPhotoUrl = ''
+      $('#compressMemberPhoto').disabled = true
+    })
 
     $('#uploadMemberPhoto').addEventListener('click', async () => {
       const input = $('#memberPhotoFile')
@@ -1383,20 +1393,51 @@
       const file = getCroppedUploadFile(input, status)
       if (!file) return
       const button = $('#uploadMemberPhoto')
+      const compressButton = $('#compressMemberPhoto')
       const form = new FormData()
       form.append('file', file)
       button.disabled = true
+      compressButton.disabled = true
       setStatus(status, '成员照片上传中…')
       try {
         const response = await fetch('/api/uploads', { method:'POST', body:form })
         const result = await response.json()
         if (!response.ok) throw new Error(result.error || '成员照片上传失败')
         markImageUploaded(input, result.url)
+        recentlyUploadedMemberPhotoUrl = result.url
+        compressButton.disabled = false
+        setStatus($('#memberPhotoCompressStatus'), '')
         setStatus(status, '照片已上传，请保存成员以应用更改。', 'success')
       } catch (error) {
         setStatus(status, error.message, 'error')
       } finally {
         button.disabled = false
+        compressButton.disabled = !recentlyUploadedMemberPhotoUrl
+      }
+    })
+
+    $('#compressMemberPhoto').addEventListener('click', async () => {
+      const button = $('#compressMemberPhoto')
+      const url = recentlyUploadedMemberPhotoUrl
+      if (!url || $('#memberPhoto').value.trim() !== url) return
+      button.disabled = true
+      setStatus($('#memberPhotoCompressStatus'), '正在压缩刚上传的成员照片…')
+      try {
+        const result = await api('/api/media/compress-upload', {
+          method:'POST',
+          body:JSON.stringify({ url }),
+        })
+        $('#memberPhoto').value = result.url
+        updateMemberPhotoPreview()
+        recentlyUploadedMemberPhotoUrl = ''
+        setStatus($('#memberPhotoCompressStatus'), result.compressed
+          ? `压缩完成：${Math.ceil(result.originalBytes / 1024)} KB → ${Math.ceil(result.newBytes / 1024)} KB`
+          : `图片已小于 500 KB，无需压缩（${Math.ceil(result.originalBytes / 1024)} KB）`,
+        'success')
+      } catch (error) {
+        setStatus($('#memberPhotoCompressStatus'), error.message, 'error')
+      } finally {
+        button.disabled = !recentlyUploadedMemberPhotoUrl
       }
     })
 

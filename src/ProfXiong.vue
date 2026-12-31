@@ -77,7 +77,7 @@ onMounted(async () => {
         <p v-else-if="loadError" class="section-lead" role="alert">{{ loadError }}</p>
         <div v-else-if="profile" class="about-content">
             <div class="about-image">
-                <img :src="mediaUrl(profile.imageUrl)" :alt="profile.title">
+                <img :src="mediaUrl(profile.imageUrl)" :alt="profile.title" loading="lazy" decoding="async">
             </div>
             <div class="about-text">
                 <h3>{{ profile.name }}</h3>

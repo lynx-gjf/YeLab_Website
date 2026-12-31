@@ -164,7 +164,7 @@ onUnmounted(() => {
                 <h3 class="slide-title">{{ slide.title }}</h3>
                 <p class="slide-desc">{{ slide.description }}</p>
                 <div class="slide-figure">
-                    <img v-if="slide.imageUrl" :src="mediaUrl(slide.imageUrl)" :alt="slide.title">
+                    <img v-if="slide.imageUrl" :src="mediaUrl(slide.imageUrl)" :alt="slide.title" loading="lazy" decoding="async">
                 </div>
                 <p v-if="slide.citation" class="slide-citation">{{ slide.citation }}</p>
             </div>
@@ -219,7 +219,7 @@ onUnmounted(() => {
         <div class="pub-list">
             <article v-for="item in newsItems" :key="item.id" class="pub-item reveal is-visible">
                 <a class="home-news-detail" :href="newsDetailUrl(item.id)">
-                    <img v-if="item.image_url" :src="mediaUrl(item.image_url)" :alt="item.title" style="width:100%;max-height:220px;object-fit:cover;border-radius:8px;margin-bottom:12px;">
+                    <img v-if="item.image_url" :src="mediaUrl(item.image_url)" :alt="item.title" loading="lazy" decoding="async" style="width:100%;max-height:220px;object-fit:cover;border-radius:8px;margin-bottom:12px;">
                     <span v-if="item.published_at" class="pub-year">{{ item.published_at.slice(0, 10) }}</span>
                     <h4>{{ item.title }}</h4>
                     <p v-if="item.summary" class="meta">{{ item.summary }}</p>
