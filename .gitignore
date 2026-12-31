@@ -27,5 +27,4 @@ dist-ssr
 .env
 data/*
 !data/website.sqlite
-uploads/*
 !uploads/.gitkeep
